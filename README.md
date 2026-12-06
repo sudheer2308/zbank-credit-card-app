@@ -1,0 +1,144 @@
+# Z Bank – Credit Card Application (HCL Hackathon)
+
+Backend: Java 17 · Spring Boot 3.2 · Spring Cloud Gateway/Eureka · Kafka · MySQL 8 · event-driven services
+Frontend: React 18 · TypeScript · Vite (`frontend/`)
+
+External API entry: Gateway :8080 · Eureka registry :8761 · Grafana/Loki logs :3000/:3100.
+
+```
+Browser ─► React UI :5173 ─► API Gateway :8080 ─► Eureka :8761
+                                     ├─ /api/auth, /api/applications ─► application-service :8081
+                                     ├─ /api/cards ───────────────────► card-service :8083
+                                     └─ /api/ratings ─────────────────► credit-rating-service :8082
+application-service ── Kafka choreography saga ──► credit-rating-service ──► card-service
+Grafana Alloy tails service logs ─► Loki :3100 ─► Grafana :3000
+```
+
+## Distributed-system patterns
+- API Gateway on port 8080 routes /api traffic by Eureka service ID and applies Resilience4j circuit breakers with JSON 503 fallbacks.
+- Eureka on port 8761 is the local service registry; application, rating, card, and gateway instances register on startup.
+- Application processing uses Kafka choreography: application submitted, credit score calculated, then card decision. The application row stores sagaState (SUBMITTED, CREDIT_CHECKED, or a terminal decision); late Kafka events cannot overwrite a terminal result.
+- Gateway adds X-Correlation-ID. Servlet services log method/path/status/duration with the same ID, without logging request bodies. Grafana Alloy tails logs/*.log and ships them to Loki; Grafana is preconfigured with Loki.
+- Grafana is available at http://localhost:3000 (local default admin/admin; override with GRAFANA_USER and GRAFANA_PASSWORD). LOG_FIRST_PIN defaults to false because centralized logs collect local service logs.
+- Admin can create applications for customer1 or customer2 from the Apply page; normal customers can only submit for their own account.
+
+## Why React + Vite + TypeScript
+- **React**: the most widely known UI library, so any reviewer can read it; hooks + context were enough, no state library needed.
+- **Vite**: starts in about a second, and its dev-server **proxy** forwards `/api/*` to the right microservice. The browser only ever talks to `localhost:5173`, so no CORS setup is needed on three backends.
+- **TypeScript**: the API shapes (`src/api/types.ts`) mirror the Java records, so a field mismatch fails at compile time.
+- **No UI kit**: four forms and one status page do not justify a component library; plain CSS keeps the dependency list to react, react-dom and react-router.
+- Tests with Vitest + Testing Library run without a browser or backend.
+
+## Run everything
+Prereqs: **JDK 17, Maven 3.9+, Node 18+, Docker**.
+
+### Option A – one command
+```bash
+./scripts/run-all.sh      # MySQL + Kafka + Loki + Grafana (docker), Eureka, gateway, services and UI. Logs in ./logs
+./scripts/stop-all.sh     # stop everything
+```
+Open http://localhost:5173. Gateway: http://localhost:8080; Eureka: http://localhost:8761; Grafana: http://localhost:3000.
+
+### Option B – step by step (separate terminals)
+```bash
+docker compose up -d                              # MySQL + Kafka + Loki + Grafana
+mvn clean install                                 # 2. build + backend tests
+mvn -pl service-registry spring-boot:run         # :8761
+mvn -pl application-service spring-boot:run       # :8081
+mvn -pl credit-rating-service spring-boot:run     # 4. :8082
+# Optional, local demo only: LOG_FIRST_PIN=true prints sensitive demo card/PIN values to logs.
+LOG_FIRST_PIN=true mvn -pl card-service spring-boot:run   # :8083
+mvn -pl api-gateway spring-boot:run               # :8080
+cd frontend && npm install && npm run dev         # 6. UI on :5173
+```
+Windows PowerShell: set the variable with `$env:LOG_FIRST_PIN="true"` before the card-service command.
+Secrets come from environment variables (see `.env.example`); the built-in defaults are for local dev only.
+All three services must share the same `JWT_SECRET`; application-service and card-service must share `DOCUMENT_HASH_KEY`.
+
+### Use local MySQL instead of the Docker MySQL container
+
+If MySQL is already running on `localhost:3306`, start the launcher with `USE_LOCAL_MYSQL=true` so it starts Kafka and observability without trying to bind Docker MySQL to the same port:
+
+```bash
+USE_LOCAL_MYSQL=true ./scripts/run-all.sh
+```
+
+The services use their configured database credentials in each `application.yml`. Ensure those credentials work with the local MySQL instance and have access to the configured databases. Do not set `DB_USERNAME` or `DB_PASSWORD` on this command unless you want those environment variables to override the per-service configuration.
+
+## Test end to end
+
+### 1. In the browser (about 5 minutes)
+Sign in as `customer1` / `customer1-pass`.
+
+| # | Do this | Expect |
+|---|---|---|
+| 1 | Apply: salary **250000**, cards empty, document `P1234567` | Status page moves *Processing → Approved*, **PLATINUM, $40,000**, score 500 |
+| 2 | Apply: salary **100000**, new document number | **VISA, $10,000**, score 150 |
+| 3 | Apply: salary **30000**, new document number | *Additional documents required*, score 50, no card |
+| 4 | Apply: salary 250000, **cards held = 2**, new document number | **GOLD, $20,000**, score 300 |
+| 5 | Apply: salary 30000, **existing credit score = 500**, new document number | PLATINUM (provided score used as is) |
+| 6 | Re-submit document `P1234567` | Red banner: active application already exists (409) |
+| 7 | Submit with a date of birth under 18 / bad phone / bad email | Inline errors, no request sent |
+| 8 | `grep DEMO logs/card-service.log` (or the card-service console) | Line with `cardNumber=…` and `firstTimePin=…` for application 1 |
+| 9 | **Change PIN**: card number, first-time PIN, document `P1234567`, new PIN `7391` ×2 | Green "PIN updated", audit `PIN GENERATED` |
+| 10 | Repeat step 9 | Error: PIN already changed (409) |
+| 11 | New card, wrong first-time PIN 3 times | 3rd failure blocks the card; a correct PIN then returns "Card is blocked" (423) |
+| 12 | Open application 1 again | PIN shows "Changed – card is ready to use" |
+| 13 | Sign out, sign in as `customer2`, paste application 1's ID in *Find an application* | "Application not found" (ownership enforced) |
+| 14 | Sign in as `admin`, paste the same ID | Visible. Admin can create and manage applications |
+| 15 | Enter a wrong password 11 times within a minute | "Too many requests" (429) |
+
+### 2. API smoke test (no browser)
+```bash
+./scripts/e2e.sh        # logs in, applies for 5 scenarios, checks scores/cards/ownership/401/400/409/422
+```
+
+### 3. Automated tests
+```bash
+mvn test                              # backend: unit + web-layer tests, no DB/Kafka needed
+cd frontend && npm test               # UI: validation, API client, login/apply/status/PIN flows
+```
+
+### Troubleshooting
+- *Status stays "Processing"*: credit-rating-service or card-service is not running, or Kafka is not up. Check `logs/*.log`.
+- *"Cannot reach the server"* in the UI: application-service (8081) or card-service (8083) is down.
+- *Everything returns 401*: services were started with different `JWT_SECRET` values.
+- *PIN change says "Invalid card details"*: the document ID must equal the document number from the application, and the card must belong to the signed-in user.
+
+## Security
+| Concern | What is done |
+|---|---|
+| Authentication | JWT (HS256, issuer `https://zbank.local`, 30 min). application-service issues tokens at `POST /api/auth/token`; all three services validate them as OAuth2 resource servers. |
+| Authorization | `CUSTOMER` can apply, read **own** application/card, change **own** PIN. `ADMIN` can read any application/card and `/api/ratings/{id}`. Others get 404/403. |
+| Secrets | DB creds, JWT secret, encryption key, hash key, demo passwords all via env vars. JWT secret < 32 bytes is refused at startup. |
+| Data at rest | Document number stored AES-256-GCM encrypted; lookups use an HMAC column. PINs are BCrypt hashes. |
+| Data in Kafka | Events carry the document HMAC, not the raw number. |
+| PIN logging | Off by default; enabled only with `LOG_FIRST_PIN=true (local demo only; prints sensitive demo card/PIN values to logs)`. |
+| Brute force | 10 token requests/min/IP, 5 PIN changes/min/IP, card blocked after 3 wrong first-time PINs. |
+
+Demo users (change passwords via env): `customer1`, `customer2`, `admin` (defaults `<name>-pass`).
+Not covered: TLS, Kafka auth/ACLs, a real identity provider, a distributed rate limiter, secret manager.
+
+## Test inventory
+| Module | Test class | Covers |
+|---|---|---|
+| application-service | `ApplyRequestValidationTest` | every field-level validation rule |
+| | `ApplicationServiceTest` | age rule, duplicate rule, encrypted document, hash-only event, ownership |
+| | `ApplicationEventHandlingTest` | score/decision events update the application, unknown ids ignored |
+| | `ApplicationApiTest` | 401/403/202/400/404/409 mapping, token endpoint, deny-by-default |
+| | `SecurityTest` | JWT issue/verify, forged token, bad password, short secret, AES round trip |
+| | `TokenRateLimitTest` | 429 on login flood |
+| credit-rating-service | `CreditScoreRulesTest` | every scoring rule and boundary |
+| | `RatingServiceTest` | provided vs calculated, idempotent redelivery |
+| | `RatingApiTest` | admin-only access |
+| card-service | `CardRulesTest` | tier/limit allocation, Luhn numbers, masking, weak PINs |
+| | `CardServiceTest` / `CardServiceEdgeCaseTest` | issuing, additional docs, PIN change rules, lockout, ownership, duplicates |
+| | `CardApiTest` / `PinRateLimitTest` | PIN API validation, roles, masked output, 429 |
+| frontend | `validation.test.ts`, `client.test.ts`, `App.test.tsx` | 35 tests: form rules, API client (token, errors, 401 handling), routing/roles, login, apply, status, PIN flows |
+
+## Assumptions
+- Salary exactly 200000 or 50000 falls in the 150 band (spec leaves boundaries open).
+- 2+ existing cards (score 300) is checked before the salary rules.
+- A provided score is returned as is; it maps to the highest tier whose minimum it meets (>=500 / >=300 / >=150), otherwise additional documents.
+- Age >= 18 and one active application per identity document.
+- First-time PIN is only logged (delivery is out of scope); PINs stored BCrypt-hashed; card blocked after 3 wrong attempts.

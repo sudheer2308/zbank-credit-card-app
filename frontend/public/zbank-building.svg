@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" fill="none">
+<g stroke="#155eef" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M100 448h800M130 448V238l370-155 370 155v210M105 238h790M165 448V253m78 195V253m78 195V253m78 195V253m78 195V253m78 195V253m78 195V253m78 195V253m78 195V253"/>
+<path d="M500 83V37m-28 18h56M180 238l320-135 320 135M145 480h710M205 480v-32m590 32v-32"/>
+<path d="M426 448V335c0-41 33-74 74-74s74 33 74 74v113M500 306v142"/>
+<path d="M65 448h870"/>
+</g>
+<text x="500" y="505" text-anchor="middle" fill="#155eef" font-family="Arial,sans-serif" font-size="30" font-weight="700" letter-spacing="8">Z BANK</text>
+</svg>

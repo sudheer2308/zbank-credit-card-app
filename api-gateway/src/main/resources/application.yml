@@ -1,0 +1,78 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+      routes:
+        - id: application-service
+          uri: lb://application-service
+          predicates:
+            - Path=/api/auth/**,/api/applications/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: applicationService
+                fallbackUri: forward:/fallback/application-service
+                statusCodes: [500, 502, 503, 504]
+        - id: card-service
+          uri: lb://card-service
+          predicates:
+            - Path=/api/cards/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: cardService
+                fallbackUri: forward:/fallback/card-service
+                statusCodes: [500, 502, 503, 504]
+        - id: credit-rating-service
+          uri: lb://credit-rating-service
+          predicates:
+            - Path=/api/ratings/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: ratingService
+                fallbackUri: forward:/fallback/credit-rating-service
+                statusCodes: [500, 502, 503, 504]
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+resilience4j:
+  circuitbreaker:
+    instances:
+      applicationService:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+      cardService:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+      ratingService:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+  timelimiter:
+    instances:
+      applicationService:
+        timeoutDuration: 3s
+      cardService:
+        timeoutDuration: 3s
+      ratingService:
+        timeoutDuration: 3s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,gateway
