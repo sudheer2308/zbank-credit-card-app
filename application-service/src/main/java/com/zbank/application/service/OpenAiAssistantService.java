@@ -16,6 +16,8 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientResponseException;
 
 @Service
 public class OpenAiAssistantService {
@@ -85,8 +87,28 @@ public class OpenAiAssistantService {
             if (reply.isBlank()) throw new IllegalStateException("Empty assistant response");
             if (!List.of("NONE", "START_APPLICATION", "REPORT_FRAUD", "REQUEST_CALLBACK").contains(action)) action = "NONE";
             return new AssistantChatResponse(reply, action);
+        } catch (RestClientResponseException e) {
+            int status = e.getStatusCode().value();
+            if (status == 401 || status == 403) {
+                throw new BusinessException(HttpStatus.BAD_GATEWAY,
+                        "OpenAI rejected the API key. Recheck OPENAI_API_KEY in the ApplicationServiceApp run configuration, then restart that service.");
+            }
+            if (status == 429) {
+                throw new BusinessException(HttpStatus.BAD_GATEWAY,
+                        "OpenAI rate limit or usage quota reached. Check API project billing and limits, then retry.");
+            }
+            if (status == 400) {
+                throw new BusinessException(HttpStatus.BAD_GATEWAY,
+                        "OpenAI rejected the request. Check that OPENAI_MODEL is available to this API project.");
+            }
+            throw new BusinessException(HttpStatus.BAD_GATEWAY,
+                    "OpenAI returned HTTP " + status + ". Check the OpenAI API project status and retry.");
+        } catch (ResourceAccessException e) {
+            throw new BusinessException(HttpStatus.BAD_GATEWAY,
+                    "The application service could not reach OpenAI. Check internet access or proxy settings, then retry.");
         } catch (RestClientException e) {
-            throw new BusinessException(HttpStatus.BAD_GATEWAY, "The AI assistant is temporarily unavailable. Please try again.");
+            throw new BusinessException(HttpStatus.BAD_GATEWAY,
+                    "The application service could not complete the OpenAI request. Check its connection and retry.");
         } catch (Exception e) {
             if (e instanceof BusinessException business) throw business;
             throw new BusinessException(HttpStatus.BAD_GATEWAY, "The AI assistant returned an invalid response. Please try again.");

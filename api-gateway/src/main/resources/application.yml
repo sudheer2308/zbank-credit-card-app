@@ -28,7 +28,7 @@ spring:
               args:
                 name: assistantService
                 fallbackUri: forward:/fallback/application-service
-                statusCodes: [500, 502, 503, 504]
+                statusCodes: [500, 504]
         - id: card-service
           uri: lb://card-service
           predicates:
