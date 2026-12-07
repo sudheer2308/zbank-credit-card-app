@@ -10,6 +10,7 @@ import { LoginPage } from './pages/LoginPage';
 import { AdminCardServicePage } from './pages/AdminCardServicePage';
 import { StatusPage } from './pages/StatusPage';
 import { AssistantPage } from './pages/AssistantPage';
+import { MyCardsPage } from './pages/MyCardsPage';
 
 export default function App() {
   const { session, isCustomer, isAdmin, logout } = useAuth();
@@ -21,7 +22,7 @@ export default function App() {
           <nav>
             <NavLink to="/" end>Home</NavLink>
             {(isCustomer || isAdmin) && <NavLink to="/apply">Apply</NavLink>}
-            {isCustomer && <NavLink to="/change-pin">Change PIN</NavLink>}
+            {isCustomer && <NavLink to="/cards">My cards</NavLink>}
             {isAdmin && <NavLink to="/admin/card-service">Card service</NavLink>}
             <NavLink to="/assistant">AI assistant</NavLink>
           </nav>
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/applications/:id/edit" element={<ProtectedRoute adminOnly><EditApplicationPage /></ProtectedRoute>} />
           <Route path="/applications/:id" element={<ProtectedRoute><StatusPage /></ProtectedRoute>} />
           <Route path="/change-pin" element={<ProtectedRoute customerOnly><ChangePinPage /></ProtectedRoute>} />
+          <Route path="/cards" element={<ProtectedRoute customerOnly><MyCardsPage /></ProtectedRoute>} />
           <Route path="/admin/card-service" element={<ProtectedRoute adminOnly><AdminCardServicePage /></ProtectedRoute>} />
           <Route path="/cards/:applicationId" element={<ProtectedRoute customerOnly><CardControlsPage /></ProtectedRoute>} />
           <Route path="*" element={<div className="card"><h1>Page not found</h1><Link to="/">Go home</Link></div>} />

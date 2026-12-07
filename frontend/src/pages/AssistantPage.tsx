@@ -25,7 +25,8 @@ export function AssistantPage() {
     setTurns(next); setDraft(''); setAction('NONE'); setError(''); setSuccess(''); setBusy(true);
     try {
       const answer = await api.chatAssistant(next.slice(-12));
-      setTurns([...next, { role: 'assistant', content: answer.reply }]);
+      const citations = answer.sources?.length ? `\n\nSources: ${answer.sources.map((source) => `${source.title} — ${source.section}`).join('; ')}` : '';
+      setTurns([...next, { role: 'assistant', content: `${answer.reply}${citations}` }]);
       setAction(answer.action);
     } catch (e) {
       const message = e instanceof ApiError ? e.message : 'The assistant could not respond. Please try again.';

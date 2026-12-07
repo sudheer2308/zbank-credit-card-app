@@ -5,11 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zbank.application.dto.AssistantChatRequest;
 import com.zbank.application.dto.AssistantChatResponse;
 import com.zbank.application.exception.BusinessException;
+import com.zbank.application.rag.RagKnowledgeService;
+import com.zbank.application.rag.RetrievedKnowledge;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -33,11 +36,13 @@ public class OpenAiAssistantService {
     private final ObjectMapper mapper;
     private final String apiKey;
     private final String model;
+    private final ObjectProvider<RagKnowledgeService> knowledgeProvider;
 
     public OpenAiAssistantService(RestClient.Builder builder, ObjectMapper mapper,
                                   @Value("${openai.api-key:}") String apiKey,
                                   @Value("${openai.model:gpt-4o-mini}") String model,
-                                  @Value("${openai.base-url:https://api.openai.com/v1}") String baseUrl) {
+                                  @Value("${openai.base-url:https://api.openai.com/v1}") String baseUrl,
+                                  ObjectProvider<RagKnowledgeService> knowledgeProvider) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(5));
         requestFactory.setReadTimeout(Duration.ofSeconds(30));
@@ -45,6 +50,7 @@ public class OpenAiAssistantService {
         this.mapper = mapper;
         this.apiKey = apiKey;
         this.model = model;
+        this.knowledgeProvider = knowledgeProvider;
     }
 
     public AssistantChatResponse chat(AssistantChatRequest request) {
@@ -60,6 +66,12 @@ public class OpenAiAssistantService {
             }
             input.add(Map.of("role", role, "content", turn.content().trim()));
         }
+        if (!request.messages().get(request.messages().size() - 1).role().equalsIgnoreCase("user")) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "The latest chat message must be from the user");
+        }
+        RagKnowledgeService knowledge = knowledgeProvider.getIfAvailable();
+        String latestQuestion = request.messages().get(request.messages().size() - 1).content().trim();
+        List<RetrievedKnowledge> passages = knowledge == null ? List.of() : knowledge.retrieve(latestQuestion);
         Map<String, Object> schema = Map.of(
                 "type", "json_schema", "name", "zbank_assistant_reply", "strict", true,
                 "schema", Map.of(
@@ -70,7 +82,9 @@ public class OpenAiAssistantService {
                         "required", List.of("reply", "action")));
         Map<String, Object> payload = Map.of(
                 "model", model,
-                "instructions", INSTRUCTIONS,
+                "instructions", INSTRUCTIONS + "\n\n" + (knowledge == null
+                        ? "The approved-document retrieval feature is disabled. Do not invent ZBank product policy; offer support for product-specific questions."
+                        : knowledge.context(passages)),
                 "input", input,
                 "store", false,
                 "max_output_tokens", 500,
@@ -86,7 +100,7 @@ public class OpenAiAssistantService {
             String action = result.path("action").asText("NONE");
             if (reply.isBlank()) throw new IllegalStateException("Empty assistant response");
             if (!List.of("NONE", "START_APPLICATION", "REPORT_FRAUD", "REQUEST_CALLBACK").contains(action)) action = "NONE";
-            return new AssistantChatResponse(reply, action);
+            return new AssistantChatResponse(reply, action, knowledge == null ? List.of() : knowledge.sources(passages));
         } catch (RestClientResponseException e) {
             int status = e.getStatusCode().value();
             if (status == 401 || status == 403) {

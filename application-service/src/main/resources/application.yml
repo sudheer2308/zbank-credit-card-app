@@ -44,6 +44,16 @@ openai:
   api-key: ${OPENAI_API_KEY:}
   model: ${OPENAI_MODEL:gpt-4o-mini}
   base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+rag:
+  enabled: ${RAG_ENABLED:true}
+  datasource:
+    url: ${RAG_DB_URL:jdbc:postgresql://localhost:5433/zbank_rag}
+    username: ${RAG_DB_USERNAME:zbank}
+    password: ${RAG_DB_PASSWORD:zbank-rag-pass}
+  embeddings-model: ${OPENAI_EMBEDDINGS_MODEL:text-embedding-3-small}
+  top-k: ${RAG_TOP_K:4}
+  knowledge-dir: ${RAG_KNOWLEDGE_DIR:./knowledge-base}
+  allowed-files: ${RAG_ALLOWED_FILES:credit-card-faq.md}
 
 eureka:
   client:

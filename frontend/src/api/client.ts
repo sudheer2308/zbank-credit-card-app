@@ -54,7 +54,7 @@ async function request<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE
 
 export const api = {
   chatAssistant: (messages: { role: 'user' | 'assistant'; content: string }[]) =>
-    request<{ reply: string; action: 'NONE' | 'START_APPLICATION' | 'REPORT_FRAUD' | 'REQUEST_CALLBACK' }>('/api/assistant/chat', 'POST', { messages }),
+    request<{ reply: string; action: 'NONE' | 'START_APPLICATION' | 'REPORT_FRAUD' | 'REQUEST_CALLBACK'; sources: { title: string; section: string }[] }>('/api/assistant/chat', 'POST', { messages }),
   requestSupportCallback: (phone: string, preferredTime: string, topic: string) =>
     request<{ id: number; status: string }>('/api/support/callbacks', 'POST', { phone, preferredTime, topic }),
   getSupportCallbacks: () => request<import('./types').SupportCallback[]>('/api/support/callbacks'),

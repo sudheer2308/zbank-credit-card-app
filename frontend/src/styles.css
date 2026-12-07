@@ -222,6 +222,13 @@ input:disabled, select:disabled { color:#8793a5; background:#f1f3f7; cursor:not-
 .assistant-error { background:#fff0ef; color:#a1261a; }
 .assistant-shortcuts { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem; }
 .assistant-shortcuts strong { margin-right:.3rem; }
+.my-cards-page { display:grid; gap:1rem; }
+.my-card-list { display:grid; gap:.75rem; }
+.my-card-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem; border:1px solid var(--border); border-radius:14px; background:#fff; }
+.my-card-row h2 { margin:.2rem 0; font-size:1.15rem; }
+.my-card-row p { margin:.25rem 0; color:var(--muted); }
+.my-card-row .card-ready { color:#16804a; font-weight:700; }
+.my-card-row .card-pending { color:#9a6700; font-weight:700; }
 @media(max-width:600px) { .assistant-heading { align-items:flex-start; flex-direction:column; } .assistant-message { max-width:96%; } .assistant-compose { padding-inline:.75rem; } .assistant-action { margin-inline:.75rem; } }
 @media (max-width:780px) { .balance-grid,.control-regions { grid-template-columns:1fr; } .transaction-form { grid-template-columns:repeat(2,minmax(0,1fr)); } .transaction-form button { grid-column:1/-1; } }
 @media (max-width:520px) { .card-management-heading,.section-heading { align-items:flex-start; flex-direction:column; } .control-row { align-items:flex-start; flex-direction:column; } .limit-input { width:100%; } .statement-actions { width:100%; flex-wrap:wrap; } }

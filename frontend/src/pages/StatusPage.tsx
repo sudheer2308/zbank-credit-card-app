@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../api/client';
+import { ApiError, api } from '../api/client';
 import { ApplicationResponse, CardResponse } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorBanner } from '../components/ErrorBanner';
 
 const POLL_MS = 2000;
 const MAX_POLLS = 30;
+const CARD_RETRY_MS = 2000;
+const MAX_CARD_ATTEMPTS = 10;
+
+function isTemporaryCardLookupError(error: unknown) {
+  return error instanceof ApiError && [0, 404, 502, 503, 504].includes(error.status);
+}
 
 export const STATUS_TEXT: Record<string, string> = {
   SUBMITTED: 'Processing your application…',
@@ -20,13 +26,21 @@ export function StatusPage() {
   const { isCustomer } = useAuth();
   const [app, setApp] = useState<ApplicationResponse | null>(null);
   const [card, setCard] = useState<CardResponse | null>(null);
+  const [cardLoading, setCardLoading] = useState(false);
+  const [cardError, setCardError] = useState<unknown>(null);
   const [error, setError] = useState<unknown>(null);
   const [timedOut, setTimedOut] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let stopped = false;
     let timer: number | undefined;
+    let cardTimer: number | undefined;
     let polls = 0;
+    setApp(null);
+    setCard(null);
+    setCardError(null);
+    setCardLoading(false);
 
     async function load() {
       try {
@@ -38,7 +52,24 @@ export function StatusPage() {
           if (++polls < MAX_POLLS) timer = window.setTimeout(load, POLL_MS);
           else setTimedOut(true);
         } else if (current.status === 'APPROVED') {
-          api.getCardByApplication(id).then((c) => !stopped && setCard(c)).catch(() => undefined);
+          setCardLoading(true);
+          setCardError(null);
+          const loadCard = async (attempt: number) => {
+            try {
+              const c = await api.getCardByApplication(id);
+              if (!stopped) { setCard(c); setCardError(null); setCardLoading(false); }
+            } catch (cause) {
+              if (stopped) return;
+              if (attempt < MAX_CARD_ATTEMPTS && isTemporaryCardLookupError(cause)) {
+                cardTimer = window.setTimeout(() => { void loadCard(attempt + 1); }, CARD_RETRY_MS);
+              } else {
+                setCard(null);
+                setCardError(cause);
+                setCardLoading(false);
+              }
+            }
+          };
+          void loadCard(1);
         }
       } catch (err) {
         if (!stopped) setError(err);
@@ -48,8 +79,9 @@ export function StatusPage() {
     return () => {
       stopped = true;
       window.clearTimeout(timer);
+      window.clearTimeout(cardTimer);
     };
-  }, [id]);
+  }, [id, refreshKey]);
 
   const scored = app?.creditScore != null;
   const decided = !!app && app.status !== 'SUBMITTED';
@@ -87,11 +119,18 @@ export function StatusPage() {
             )}
           </dl>
 
-          {app.status === 'APPROVED' && isCustomer && !card?.pinChanged && (
+          {app.status === 'APPROVED' && cardLoading && <p role="status" className="hint">Preparing your card and first-time PIN setup…</p>}
+          {app.status === 'APPROVED' && cardError && (
+            <div className="notice notice-error" role="alert">
+              <div><strong>Couldn’t load your card yet.</strong><p>Card service may still be starting. Retry to check whether first-time PIN setup is ready.</p></div>
+              <button className="secondary" onClick={() => setRefreshKey((key) => key + 1)} disabled={cardLoading}>Retry</button>
+            </div>
+          )}
+          {app.status === 'APPROVED' && isCustomer && card && !card.pinChanged && (
             <p><Link className="button" to="/change-pin" aria-label="Change my PIN">Activate card: change first-time PIN</Link></p>
           )}
-          {app.status === 'APPROVED' && isCustomer && card?.activated && (
-            <p><Link className="button" to={`/cards/${encodeURIComponent(id)}`}>Manage card, limits & statements</Link></p>
+          {app.status === 'APPROVED' && isCustomer && card?.pinChanged && (
+            <p><Link className="button" to={`/cards/${encodeURIComponent(id)}`}>Manage transactions & card</Link></p>
           )}
           {app.status === 'ADDITIONAL_DOCUMENTS_REQUIRED' && (
             <p className="hint">The additional-documents workflow is out of scope for this demo.</p>

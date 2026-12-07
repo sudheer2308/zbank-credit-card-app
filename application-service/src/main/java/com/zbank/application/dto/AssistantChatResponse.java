@@ -1,3 +1,5 @@
 package com.zbank.application.dto;
 
-public record AssistantChatResponse(String reply, String action) {}
+import java.util.List;
+
+public record AssistantChatResponse(String reply, String action, List<AssistantSource> sources) {}

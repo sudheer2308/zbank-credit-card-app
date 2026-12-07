@@ -77,9 +77,9 @@ export function DashboardPage() {
             <span><strong>{isAdmin ? 'Create an application' : 'Apply for a card'}</strong><small>{isAdmin ? 'Enter an application for a customer' : 'Submit a new credit card application'}</small></span>
             <span className="action-arrow">→</span>
           </Link>
-          {isCustomer && <Link to="/change-pin" className="action-card">
+          {isCustomer && <Link to="/cards" className="action-card">
             <span className="action-icon action-icon-alt">⌁</span>
-            <span><strong>Change your PIN</strong><small>Set or update your first-time PIN</small></span>
+            <span><strong>Manage your cards</strong><small>Activate a new card or manage an active card</small></span>
             <span className="action-arrow">→</span>
           </Link>}
         </div>
