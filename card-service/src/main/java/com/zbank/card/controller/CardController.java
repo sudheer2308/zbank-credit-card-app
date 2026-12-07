@@ -59,6 +59,59 @@ public class CardController {
         return service.authorizeTransaction(applicationId, auth.getName(), request);
     }
 
+    @PostMapping("/{applicationId}/payments")
+    public PaymentResponse payNow(@PathVariable String applicationId, @Valid @RequestBody PayCardRequest request,
+                                  Authentication auth) {
+        return service.payNow(applicationId, auth.getName(), request);
+    }
+
+    @GetMapping("/{applicationId}/payments")
+    public List<PaymentResponse> getPayments(@PathVariable String applicationId, Authentication auth) {
+        return service.getPayments(applicationId, auth.getName());
+    }
+
+    @PostMapping("/{applicationId}/transactions/{transactionId}/fraud-report")
+    public FraudReportResponse reportFraud(@PathVariable String applicationId, @PathVariable Long transactionId,
+            @Valid @RequestBody ReportFraudRequest request, Authentication auth) {
+        return service.reportFraud(applicationId, transactionId, auth.getName(), request);
+    }
+
+    @PostMapping("/{applicationId}/lost-card")
+    public ServiceRequestResponse reportLostCard(@PathVariable String applicationId,
+            @Valid @RequestBody LostCardRequest request, Authentication auth) {
+        return service.reportLostCard(applicationId, auth.getName(), request);
+    }
+
+    @PostMapping("/{applicationId}/credit-limit-increase")
+    public ServiceRequestResponse requestCreditLimitIncrease(@PathVariable String applicationId,
+            @Valid @RequestBody CreditLimitRequest request, Authentication auth) {
+        return service.requestCreditLimitIncrease(applicationId, auth.getName(), request);
+    }
+
+    @GetMapping("/service-requests")
+    public List<ServiceRequestResponse> getServiceRequests(Authentication auth) {
+        boolean admin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        return service.getServiceRequests(auth.getName(), admin);
+    }
+
+    @GetMapping("/fraud-reports")
+    public List<FraudReportResponse> getFraudReports(Authentication auth) {
+        boolean admin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        return service.getFraudReports(auth.getName(), admin);
+    }
+
+    @PostMapping("/admin/service-requests/{requestId}/decision")
+    public ServiceRequestResponse decideServiceRequest(@PathVariable Long requestId,
+            @Valid @RequestBody ServiceRequestDecision request) {
+        return service.decideServiceRequest(requestId, request.decision().toUpperCase(java.util.Locale.ROOT), request.message());
+    }
+
+    @PostMapping("/admin/fraud-reports/{reportId}/resolve")
+    public FraudReportResponse resolveFraudReport(@PathVariable Long reportId,
+            @Valid @RequestBody ResolveFraudRequest request) {
+        return service.resolveFraudReport(reportId, request.resolution());
+    }
+
     @GetMapping("/{applicationId}/statement.pdf")
     public ResponseEntity<byte[]> pdfStatement(@PathVariable String applicationId, Authentication auth) {
         byte[] bytes = service.statementPdf(applicationId, auth.getName());

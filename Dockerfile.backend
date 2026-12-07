@@ -1,0 +1,13 @@
+FROM maven:3.9.9-eclipse-temurin-17 AS build
+WORKDIR /workspace
+COPY . .
+ARG MODULE
+ARG ARTIFACT
+RUN mvn -B -ntp -pl ${MODULE} -am -DskipTests package
+
+FROM eclipse-temurin:17-jre-jammy
+WORKDIR /app
+ARG MODULE
+ARG ARTIFACT
+COPY --from=build /workspace/${MODULE}/target/${ARTIFACT}-1.0.0.jar /app/app.jar
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]

@@ -12,12 +12,12 @@ import com.zbank.card.repository.CardRepository;
 import com.zbank.card.repository.CardTransactionControlRepository;
 import com.zbank.card.repository.CardTransactionRepository;
 import com.zbank.card.security.DocumentHasher;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -27,7 +27,6 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class CardService {
     static final int MAX_FAILED_ATTEMPTS = 3;
@@ -43,7 +42,34 @@ public class CardService {
     private final DemoProperties demo;
     private final CardTransactionControlRepository controlRepository;
     private final CardTransactionRepository transactionRepository;
+    private final com.zbank.card.repository.CardPaymentRepository paymentRepository;
+    private final com.zbank.card.repository.CardServiceRequestRepository serviceRequestRepository;
+    private final com.zbank.card.repository.FraudReportRepository fraudReportRepository;
     private final StatementExporter statementExporter;
+
+    @Autowired
+    public CardService(CardRepository cardRepository, CardAuditLogRepository auditRepository, CardEventProducer producer,
+            PasswordEncoder passwordEncoder, CardNumberGenerator generator, DocumentHasher documentHasher,
+            DemoProperties demo, CardTransactionControlRepository controlRepository,
+            CardTransactionRepository transactionRepository,
+            com.zbank.card.repository.CardPaymentRepository paymentRepository,
+            com.zbank.card.repository.CardServiceRequestRepository serviceRequestRepository,
+            com.zbank.card.repository.FraudReportRepository fraudReportRepository, StatementExporter statementExporter) {
+        this.cardRepository = cardRepository; this.auditRepository = auditRepository; this.producer = producer;
+        this.passwordEncoder = passwordEncoder; this.generator = generator; this.documentHasher = documentHasher;
+        this.demo = demo; this.controlRepository = controlRepository; this.transactionRepository = transactionRepository;
+        this.paymentRepository = paymentRepository; this.serviceRequestRepository = serviceRequestRepository;
+        this.fraudReportRepository = fraudReportRepository; this.statementExporter = statementExporter;
+    }
+
+    /** Keeps the pre-servicing constructor available for existing unit tests and integrations. */
+    public CardService(CardRepository cardRepository, CardAuditLogRepository auditRepository, CardEventProducer producer,
+            PasswordEncoder passwordEncoder, CardNumberGenerator generator, DocumentHasher documentHasher,
+            DemoProperties demo, CardTransactionControlRepository controlRepository,
+            CardTransactionRepository transactionRepository, StatementExporter statementExporter) {
+        this(cardRepository, auditRepository, producer, passwordEncoder, generator, documentHasher, demo,
+                controlRepository, transactionRepository, null, null, null, statementExporter);
+    }
 
     /** Approve / request more documents based on the credit score. */
     @Transactional
@@ -231,18 +257,179 @@ public class CardService {
         return TransactionResponse.from(transaction);
     }
 
+    @Transactional
+    public com.zbank.card.dto.PaymentResponse payNow(String applicationId, String customerId,
+            com.zbank.card.dto.PayCardRequest request) {
+        Card card = lockOwnedCard(applicationId, customerId);
+        requireActivated(card);
+        BigDecimal outstanding = balance(card);
+        if (request.amount().compareTo(outstanding) > 0)
+            throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "Payment cannot exceed the current balance");
+        CardPayment payment = new CardPayment();
+        payment.setCard(card);
+        payment.setAmount(request.amount());
+        payment.setPaymentAt(LocalDateTime.now());
+        payment.setReference(UUID.randomUUID().toString());
+        payment = paymentRepository.save(payment);
+        auditRepository.save(new CardAuditLog(CardNumberGenerator.mask(card.getCardNumber()), "CARD_PAYMENT"));
+        return com.zbank.card.dto.PaymentResponse.from(payment);
+    }
+
+    @Transactional(readOnly = true)
+    public List<com.zbank.card.dto.PaymentResponse> getPayments(String applicationId, String customerId) {
+        Card card = ownedCard(applicationId, customerId);
+        requireActivated(card);
+        return paymentRepository.findByCard_IdOrderByPaymentAtDesc(card.getId()).stream()
+                .map(com.zbank.card.dto.PaymentResponse::from).toList();
+    }
+
+    @Transactional
+    public com.zbank.card.dto.FraudReportResponse reportFraud(String applicationId, Long transactionId,
+            String customerId, com.zbank.card.dto.ReportFraudRequest request) {
+        Card card = lockOwnedCard(applicationId, customerId);
+        requireActivated(card);
+        CardTransaction transaction = transactionRepository.findByIdAndCard_Id(transactionId, card.getId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Transaction not found"));
+        if (fraudReportRepository.existsByTransaction_Id(transactionId))
+            throw new BusinessException(HttpStatus.CONFLICT, "This transaction has already been reported");
+        FraudReport report = new FraudReport();
+        report.setCard(card);
+        report.setTransaction(transaction);
+        report.setReason(request.reason().trim());
+        report.setReportedAt(LocalDateTime.now());
+        report.setStatus(FraudReportStatus.OPEN);
+        report = fraudReportRepository.save(report);
+        auditRepository.save(new CardAuditLog(CardNumberGenerator.mask(card.getCardNumber()), "FRAUD_REPORTED"));
+        return com.zbank.card.dto.FraudReportResponse.from(report);
+    }
+
+    @Transactional
+    public com.zbank.card.dto.ServiceRequestResponse reportLostCard(String applicationId, String customerId,
+            com.zbank.card.dto.LostCardRequest request) {
+        Card card = lockOwnedCard(applicationId, customerId);
+        if (card.getStatus() == CardStatus.BLOCKED)
+            throw new BusinessException(HttpStatus.CONFLICT, "This card is already blocked");
+        card.setStatus(CardStatus.BLOCKED);
+        cardRepository.save(card);
+        CardServiceRequest serviceRequest = new CardServiceRequest();
+        serviceRequest.setCard(card);
+        serviceRequest.setType(CardServiceRequestType.LOST_CARD);
+        serviceRequest.setReplacementRequested(request.replacementRequested());
+        serviceRequest.setMessage(request.message() == null ? "Card reported lost or stolen" : request.message().trim());
+        serviceRequest.setStatus(CardServiceRequestStatus.OPEN);
+        serviceRequest.setCreatedAt(LocalDateTime.now());
+        serviceRequest = serviceRequestRepository.save(serviceRequest);
+        auditRepository.save(new CardAuditLog(CardNumberGenerator.mask(card.getCardNumber()), "CARD_BLOCKED_LOST"));
+        return com.zbank.card.dto.ServiceRequestResponse.from(serviceRequest);
+    }
+
+    @Transactional
+    public com.zbank.card.dto.ServiceRequestResponse requestCreditLimitIncrease(String applicationId,
+            String customerId, com.zbank.card.dto.CreditLimitRequest request) {
+        Card card = lockOwnedCard(applicationId, customerId);
+        requireActivated(card);
+        if (card.getStatus() != CardStatus.ACTIVE)
+            throw new BusinessException(HttpStatus.LOCKED, "A blocked card cannot request a credit limit increase");
+        if (request.requestedLimit().compareTo(card.getCreditLimit()) <= 0)
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Requested limit must be greater than the current limit");
+        if (serviceRequestRepository.existsByCard_IdAndTypeAndStatus(card.getId(), CardServiceRequestType.CREDIT_LIMIT_INCREASE,
+                CardServiceRequestStatus.OPEN))
+            throw new BusinessException(HttpStatus.CONFLICT, "A credit limit request is already under review");
+        CardServiceRequest serviceRequest = new CardServiceRequest();
+        serviceRequest.setCard(card);
+        serviceRequest.setType(CardServiceRequestType.CREDIT_LIMIT_INCREASE);
+        serviceRequest.setRequestedLimit(request.requestedLimit());
+        serviceRequest.setAnnualSalary(request.annualSalary());
+        serviceRequest.setMessage(request.message() == null ? "Salary increase" : request.message().trim());
+        serviceRequest.setStatus(CardServiceRequestStatus.OPEN);
+        serviceRequest.setCreatedAt(LocalDateTime.now());
+        return com.zbank.card.dto.ServiceRequestResponse.from(serviceRequestRepository.save(serviceRequest));
+    }
+
+    @Transactional(readOnly = true)
+    public List<com.zbank.card.dto.ServiceRequestResponse> getServiceRequests(String customerId, boolean admin) {
+        List<CardServiceRequest> requests = admin ? serviceRequestRepository.findAllByOrderByCreatedAtDesc()
+                : serviceRequestRepository.findByCard_CustomerIdOrderByCreatedAtDesc(customerId);
+        return requests.stream().map(com.zbank.card.dto.ServiceRequestResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<com.zbank.card.dto.FraudReportResponse> getFraudReports(String customerId, boolean admin) {
+        List<FraudReport> reports = admin ? fraudReportRepository.findAllByOrderByReportedAtDesc()
+                : fraudReportRepository.findByCard_CustomerIdOrderByReportedAtDesc(customerId);
+        return reports.stream().map(com.zbank.card.dto.FraudReportResponse::from).toList();
+    }
+
+    @Transactional
+    public com.zbank.card.dto.ServiceRequestResponse decideServiceRequest(Long requestId, String decision,
+            String message) {
+        CardServiceRequest request = serviceRequestRepository.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Service request not found"));
+        if (request.getStatus() != CardServiceRequestStatus.OPEN)
+            throw new BusinessException(HttpStatus.CONFLICT, "This request has already been processed");
+        if ("REJECT".equals(decision)) {
+            request.setStatus(CardServiceRequestStatus.REJECTED);
+        } else if ("APPROVE".equals(decision)) {
+            if (request.getType() == CardServiceRequestType.CREDIT_LIMIT_INCREASE) {
+                request.getCard().setCreditLimit(request.getRequestedLimit());
+                cardRepository.save(request.getCard());
+                request.setStatus(CardServiceRequestStatus.APPROVED);
+            } else if (request.getType() == CardServiceRequestType.LOST_CARD && request.isReplacementRequested()) {
+                Card card = request.getCard();
+                String newNumber = nextUniqueCardNumber(card.getCardType());
+                String firstPin = generator.generateFirstTimePin();
+                card.setCardNumber(newNumber);
+                card.setPinHash(passwordEncoder.encode(firstPin));
+                card.setPinChanged(false);
+                card.setActivatedAt(null);
+                card.setFailedAttempts(0);
+                card.setStatus(CardStatus.ACTIVE);
+                card.setCreatedAt(LocalDateTime.now());
+                cardRepository.save(card);
+                auditRepository.save(new CardAuditLog(CardNumberGenerator.mask(newNumber), "REPLACEMENT_CARD_ISSUED"));
+                if (demo.logFirstPin()) log.warn("[DEMO ONLY] replacement card application={} cardNumber={} firstTimePin={}",
+                        card.getApplicationId(), newNumber, firstPin);
+                request.setStatus(CardServiceRequestStatus.COMPLETED);
+                request.setMessage("Replacement card issued; set a new PIN to activate. New card "
+                        + CardNumberGenerator.mask(newNumber));
+            } else {
+                request.setStatus(CardServiceRequestStatus.COMPLETED);
+            }
+        } else {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Decision must be APPROVE or REJECT");
+        }
+        if (message != null && !message.isBlank()) request.setMessage(
+                request.getMessage() == null ? message.trim() : request.getMessage() + " · Admin: " + message.trim());
+        request.setReviewedAt(LocalDateTime.now());
+        return com.zbank.card.dto.ServiceRequestResponse.from(serviceRequestRepository.save(request));
+    }
+
+    @Transactional
+    public com.zbank.card.dto.FraudReportResponse resolveFraudReport(Long reportId, String resolution) {
+        FraudReport report = fraudReportRepository.findById(reportId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Fraud report not found"));
+        if (report.getStatus() != FraudReportStatus.OPEN)
+            throw new BusinessException(HttpStatus.CONFLICT, "Fraud report has already been resolved");
+        report.setStatus(FraudReportStatus.REVIEWED);
+        report.setResolution(resolution.trim());
+        report.setResolvedAt(LocalDateTime.now());
+        return com.zbank.card.dto.FraudReportResponse.from(fraudReportRepository.save(report));
+    }
+
     @Transactional(readOnly = true)
     public byte[] statementPdf(String applicationId, String customerId) {
         Card card = ownedCard(applicationId, customerId);
         requireActivated(card);
-        return statementExporter.pdf(card, balance(card), transactionRepository.findByCard_IdOrderByTransactionAtDesc(card.getId()));
+        return statementExporter.pdf(card, balance(card), transactionRepository.findByCard_IdOrderByTransactionAtDesc(card.getId()),
+                paymentRepository.findByCard_IdOrderByPaymentAtDesc(card.getId()));
     }
 
     @Transactional(readOnly = true)
     public byte[] statementExcel(String applicationId, String customerId) {
         Card card = ownedCard(applicationId, customerId);
         requireActivated(card);
-        return statementExporter.excel(card, balance(card), transactionRepository.findByCard_IdOrderByTransactionAtDesc(card.getId()));
+        return statementExporter.excel(card, balance(card), transactionRepository.findByCard_IdOrderByTransactionAtDesc(card.getId()),
+                paymentRepository.findByCard_IdOrderByPaymentAtDesc(card.getId()));
     }
 
     private List<CardTransactionControl> ensureControls(Card card) {
@@ -281,8 +468,9 @@ public class CardService {
     }
     private BigDecimal balance(Card card) {
         if (card.getId() == null) return ZERO;
-        BigDecimal value = transactionRepository.sumAmountByCardId(card.getId());
-        return value == null ? ZERO : value;
+        BigDecimal purchases = transactionRepository.sumAmountByCardId(card.getId());
+        BigDecimal payments = paymentRepository == null ? ZERO : paymentRepository.sumAmountByCardId(card.getId());
+        return (purchases == null ? ZERO : purchases).subtract(payments == null ? ZERO : payments).max(ZERO);
     }
     private BusinessException invalidCredentials() { return new BusinessException(HttpStatus.FORBIDDEN, "Invalid card details"); }
 }

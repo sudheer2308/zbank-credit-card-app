@@ -8,7 +8,7 @@ const key = (username: string) => `zbank.recent.${username}`;
 
 export function getRecent(username: string): RecentApplication[] {
   try {
-    return JSON.parse(localStorage.getItem(key(username)) ?? '[]') as RecentApplication[];
+    return JSON.parse(window.localStorage.getItem(key(username)) ?? '[]') as RecentApplication[];
   } catch {
     return [];
   }
@@ -16,5 +16,5 @@ export function getRecent(username: string): RecentApplication[] {
 
 export function addRecent(username: string, entry: RecentApplication): void {
   const next = [entry, ...getRecent(username).filter((r) => r.id !== entry.id)].slice(0, 10);
-  localStorage.setItem(key(username), JSON.stringify(next));
+  window.localStorage.setItem(key(username), JSON.stringify(next));
 }

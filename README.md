@@ -39,6 +39,16 @@ Prereqs: **JDK 17, Maven 3.9+, Node 18+, Docker**.
 ```
 Open http://localhost:5173. Gateway: http://localhost:8080; Eureka: http://localhost:8761; Grafana: http://localhost:3000.
 
+### Run the complete application in Docker Compose
+
+The default Compose command starts MySQL, Kafka, and observability. To also build and run all backend services and the production frontend container:
+
+```bash
+docker compose --profile app up -d --build
+```
+
+This publishes the app at http://localhost:5173, gateway at http://localhost:8080, Eureka at http://localhost:8761, and Grafana at http://localhost:3000. The full-stack profile connects its services to the Compose MySQL and Kafka containers. The MySQL host port can be changed with `MYSQL_HOST_PORT` if port 3306 is already occupied.
+
 ### Option B – step by step (separate terminals)
 ```bash
 docker compose up -d                              # MySQL + Kafka + Loki + Grafana
@@ -74,7 +84,16 @@ A card is activated when the customer changes its first-time PIN. After activati
 - Set a maximum amount per transaction for each region/channel pair. Tap-and-pay limits apply to each individual tap.
 - Use the demo authorization endpoint to see controls and available credit enforced, then download a PDF or XLSX statement.
 
-International transactions default to disabled; domestic channels default to enabled. All initial per-transaction limits equal the card credit limit. The demo ledger posts approved purchases only; it does not model repayments, interest, or a real payment network.
+International transactions default to disabled; domestic channels default to enabled. All initial per-transaction limits equal the card credit limit. Demo transactions and payments are persisted to the local ledger; this does not connect to a real payment processor or move money between bank accounts.
+
+Customers can also:
+
+- Make a demo payment against the outstanding balance; payments cannot exceed the current balance and appear in downloadable statements.
+- Report a posted transaction as fraud. A transaction can only be reported once, and the report is visible to admins for review.
+- Report a card as lost or stolen. The card is blocked immediately. Customers can request a replacement, which an admin can issue; the replacement must be activated by setting a new PIN.
+- Request a higher credit limit and submit their updated annual salary. The limit changes only after admin approval.
+
+Admins can open **Card service** in the UI to review limit increases, issue replacement cards, and record fraud investigation outcomes. Replacement first-time PINs follow the existing local demo PIN logging setting (`LOG_FIRST_PIN`); configure a real PIN delivery channel before using this flow outside the demo.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -83,6 +102,15 @@ International transactions default to disabled; domestic channels default to ena
 | PUT | `/api/cards/{applicationId}/controls` | Replace all eight controls |
 | POST | `/api/cards/{applicationId}/transactions` | Demo authorization and ledger posting |
 | GET | `/api/cards/{applicationId}/transactions` | Posted transactions for the statement |
+| POST | `/api/cards/{applicationId}/payments` | Record a demo payment `{ "amount": 50.00 }` |
+| GET | `/api/cards/{applicationId}/payments` | Payment history |
+| POST | `/api/cards/{applicationId}/transactions/{transactionId}/fraud-report` | Report a transaction `{ "reason": "I did not make this purchase" }` |
+| POST | `/api/cards/{applicationId}/lost-card` | Block immediately and optionally request replacement `{ "replacementRequested": true, "message": "Lost while travelling" }` |
+| POST | `/api/cards/{applicationId}/credit-limit-increase` | Request review `{ "requestedLimit": 30000, "annualSalary": 120000, "message": "Salary increased" }` |
+| GET | `/api/cards/service-requests` | Customer's servicing requests; admins can see all |
+| GET | `/api/cards/fraud-reports` | Customer's fraud reports; admins can see all |
+| POST | `/api/cards/admin/service-requests/{requestId}/decision` | Admin review `{ "decision": "APPROVE", "message": "Approved" }` |
+| POST | `/api/cards/admin/fraud-reports/{reportId}/resolve` | Admin outcome `{ "resolution": "Transaction reversed after review" }` |
 | GET | `/api/cards/{applicationId}/statement.pdf` | Download PDF statement |
 | GET | `/api/cards/{applicationId}/statement.xlsx` | Download Excel statement |
 
@@ -104,6 +132,22 @@ Example controls payload:
 ```
 
 Demo transaction example: `POST /api/cards/{applicationId}/transactions` with `{ "region":"DOMESTIC", "channel":"TAP", "amount":25.00, "merchantName":"Coffee Shop" }`. Each endpoint requires the card owner’s bearer token.
+
+## Jenkins CI/CD
+
+The root `Jenkinsfile` runs the complete backend test suite with `mvn clean verify`, installs the frontend from its lockfile, runs all Vitest cases, and builds the production frontend. It then builds Docker images for the backend services and frontend. A multibranch pipeline deploys the `main` branch to the Jenkins agent's Docker Compose staging stack and checks the gateway and UI health endpoints. Pull request and feature branches run build and tests without deploying.
+
+Configure a Jenkins multibranch pipeline for this repository with a JDK 17, Maven 3.9+, Node.js 20+, Docker Engine, and Docker Compose v2 available on its agent. Jenkins must have the JUnit and Pipeline plugins. Add these Secret Text credentials before enabling the `main` deployment stage:
+
+| Credential ID | Value |
+|---|---|
+| `zbank-jwt-secret` | At least 32 characters; same value for every service |
+| `zbank-document-hash-key` | Shared HMAC key for application and card services |
+| `zbank-data-encryption-key` | Base64 encoded 32-byte AES key |
+| `zbank-db-password` | Password for the Compose `zbank` database user |
+| `zbank-mysql-root-password` | Compose MySQL root password |
+
+The deployment stack keeps database and observability data in named Docker volumes. The Jenkins agent's Docker host is the deployment target; this pipeline does not publish images to an external registry or deploy to cloud infrastructure.
 
 ## Test end to end
 

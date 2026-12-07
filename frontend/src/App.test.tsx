@@ -46,11 +46,11 @@ describe('routing and login', () => {
     expect(await screen.findByText('Invalid username or password')).toBeInTheDocument();
   });
 
-  it('hides customer-only pages from admins', () => {
+  it('allows admins to create customer applications', () => {
     signIn('admin', 'ROLE_ADMIN');
     renderApp(<App />, '/apply');
-    expect(screen.getByRole('heading', { name: 'Customers only' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Apply' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Create a customer application' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Apply' })).toBeInTheDocument();
   });
 
   it('ignores an expired token', () => {
