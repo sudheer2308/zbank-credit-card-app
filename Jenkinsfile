@@ -12,6 +12,7 @@ pipeline {
     DOCKER_BUILDKIT = '1'
     DB_USERNAME = 'zbank'
     MYSQL_HOST_PORT = '13306'
+    API_GATEWAY_HOST_PORT = '8081'
   }
 
   stages {
@@ -46,13 +47,14 @@ pipeline {
           string(credentialsId: 'zbank-document-hash-key', variable: 'DOCUMENT_HASH_KEY'),
           string(credentialsId: 'zbank-data-encryption-key', variable: 'DATA_ENCRYPTION_KEY'),
           string(credentialsId: 'zbank-db-password', variable: 'DB_PASSWORD'),
-          string(credentialsId: 'zbank-mysql-root-password', variable: 'MYSQL_ROOT_PASSWORD')
+          string(credentialsId: 'zbank-mysql-root-password', variable: 'MYSQL_ROOT_PASSWORD'),
+          string(credentialsId: 'zbank-openai-api-key', variable: 'OPENAI_API_KEY')
         ]) {
           sh '''
             set -eu
             docker compose --profile app up -d --build
             for attempt in $(seq 1 90); do
-              if curl --fail --silent http://localhost:8080/actuator/health >/dev/null \
+              if curl --fail --silent http://localhost:8081/actuator/health >/dev/null \
                  && curl --fail --silent http://localhost:5173/ >/dev/null; then
                 echo "Compose staging is healthy"
                 exit 0

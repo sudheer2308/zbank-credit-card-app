@@ -17,6 +17,21 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+  rag-db:
+    image: pgvector/pgvector:pg16
+    container_name: zbank-rag-db
+    environment:
+      POSTGRES_DB: zbank_rag
+      POSTGRES_USER: ${RAG_DB_USERNAME:-zbank}
+      POSTGRES_PASSWORD: ${RAG_DB_PASSWORD:-zbank-rag-pass}
+    ports: ["${RAG_DB_HOST_PORT:-5433}:5432"]
+    volumes:
+      - rag-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
   kafka:
     image: apache/kafka:3.7.0
     container_name: zbank-kafka
@@ -68,8 +83,19 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin-pass}
       CUSTOMER1_PASSWORD: ${CUSTOMER1_PASSWORD:-customer1-pass}
       CUSTOMER2_PASSWORD: ${CUSTOMER2_PASSWORD:-customer2-pass}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      RAG_ENABLED: ${RAG_ENABLED:-true}
+      RAG_DB_URL: jdbc:postgresql://rag-db:5432/zbank_rag
+      RAG_DB_USERNAME: ${RAG_DB_USERNAME:-zbank}
+      RAG_DB_PASSWORD: ${RAG_DB_PASSWORD:-zbank-rag-pass}
+      RAG_KNOWLEDGE_DIR: /app/knowledge-base
+      RAG_ALLOWED_FILES: ${RAG_ALLOWED_FILES:-credit-card-faq.md}
+    volumes:
+      - ./knowledge-base:/app/knowledge-base:ro
     depends_on:
       mysql: { condition: service_healthy }
+      rag-db: { condition: service_healthy }
       kafka: { condition: service_healthy }
       service-registry: { condition: service_started }
     expose: ["8081"]
@@ -115,7 +141,7 @@ services:
       EUREKA_URL: http://service-registry:8761/eureka/
     depends_on:
       service-registry: { condition: service_started }
-    ports: ["8080:8080"]
+    ports: ["${API_GATEWAY_HOST_PORT:-8080}:8080"]
 
   frontend:
     profiles: [app]
@@ -157,6 +183,8 @@ services:
 volumes:
   mysql-data:
     name: zbank-credit-card-app_mysql-data
+  rag-data:
+    name: zbank-credit-card-app_rag-data
   loki-data:
     name: zbank-credit-card4_loki-data
   grafana-data:

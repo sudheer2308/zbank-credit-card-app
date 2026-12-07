@@ -7,7 +7,7 @@ External API entry: Gateway :8080 · Eureka registry :8761 · Grafana/Loki logs 
 
 ```
 Browser ─► React UI :5173 ─► API Gateway :8080 ─► Eureka :8761
-                                     ├─ /api/auth, /api/applications ─► application-service :8081
+                                     ├─ /api/auth, /api/applications, /api/assistant, /api/support ─► application-service :8081
                                      ├─ /api/cards ───────────────────► card-service :8083
                                      └─ /api/ratings ─────────────────► credit-rating-service :8082
 application-service ── Kafka choreography saga ──► credit-rating-service ──► card-service
@@ -137,7 +137,7 @@ Demo transaction example: `POST /api/cards/{applicationId}/transactions` with `{
 
 The root `Jenkinsfile` runs the complete backend test suite with `mvn clean verify`, installs the frontend from its lockfile, runs all Vitest cases, and builds the production frontend. It then builds Docker images for the backend services and frontend. A multibranch pipeline deploys the `main` branch to the Jenkins agent's Docker Compose staging stack and checks the gateway and UI health endpoints. Pull request and feature branches run build and tests without deploying.
 
-Configure a Jenkins multibranch pipeline for this repository with a JDK 17, Maven 3.9+, Node.js 20+, Docker Engine, and Docker Compose v2 available on its agent. Jenkins must have the JUnit and Pipeline plugins. Add these Secret Text credentials before enabling the `main` deployment stage:
+Configure a Jenkins multibranch pipeline for this repository with a JDK 17, Maven 3.9+, Node.js 20+, Docker Engine, and Docker Compose v2 available on its agent. Jenkins must have the JUnit, Pipeline, GitHub Branch Source, and Credentials Binding plugins. The deploy stack publishes the API gateway on host port `8081` (the normal local Compose default remains `8080`) to avoid colliding with Jenkins, and publishes the UI on `5173`. Keep ports `8081`, `5173`, `13306`, `8761`, `9092`, `3000`, and `3100` available on the deployment Docker host. Add these Secret Text credentials before enabling the `main` deployment stage:
 
 | Credential ID | Value |
 |---|---|
@@ -146,8 +146,25 @@ Configure a Jenkins multibranch pipeline for this repository with a JDK 17, Mave
 | `zbank-data-encryption-key` | Base64 encoded 32-byte AES key |
 | `zbank-db-password` | Password for the Compose `zbank` database user |
 | `zbank-mysql-root-password` | Compose MySQL root password |
+| `zbank-openai-api-key` | OpenAI API key used by the authenticated assistant |
 
 The deployment stack keeps database and observability data in named Docker volumes. The Jenkins agent's Docker host is the deployment target; this pipeline does not publish images to an external registry or deploy to cloud infrastructure.
+
+## AI assistant
+
+The signed-in UI includes an OpenAI-powered assistant at **AI assistant**. It answers general ZBank questions and can open the secure application flow, collect and submit a fraud report through the existing card API, or save a support callback request. Customers submit the callback from the chat; admins can review requests on **Card service**. Callback phone numbers and topics are stored in the application database, and the list endpoint is admin-only.
+
+For local Compose, add `OPENAI_API_KEY` to an untracked root `.env` file (start from `.env.example`) or export it in the shell before Compose starts. Set the Jenkins Secret Text credential `zbank-openai-api-key` for staging. The key is read only by `application-service`; it is never sent to the browser or committed. The default model is `gpt-4o-mini` and can be changed with `OPENAI_MODEL`. The assistant endpoint is `POST /api/assistant/chat`; it accepts the latest 12 `user`/`assistant` turns and returns a reply plus a suggested next action. Messages are forwarded to OpenAI for responses; the request uses `store: false`, and ZBank does not save chat transcripts.
+
+```http
+POST /api/assistant/chat
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{"messages":[{"role":"user","content":"I want to report a suspicious transaction"}]}
+```
+
+The UI asks for confirmation details before submitting a fraud report or callback request. Callback example: `POST /api/support/callbacks` with `{ "phone": "+1 555 010 1234", "preferredTime": "Weekdays 9 AM–noon", "topic": "I need help with a payment" }`. `GET /api/support/callbacks` is admin-only; the support request is associated with the authenticated username.
 
 ## Test end to end
 

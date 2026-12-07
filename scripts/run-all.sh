@@ -2,6 +2,12 @@
 # Starts MySQL, Kafka, observability, Eureka, gateway, services and the React UI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ -f .env ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+fi
 mkdir -p logs
 : > logs/pids
 
@@ -24,7 +30,7 @@ wait_http() {
   echo; echo "!! $name did not start, see logs/$name.log"; return 1
 }
 
-docker_services=(kafka loki grafana alloy)
+docker_services=(rag-db kafka loki grafana alloy)
 if [[ "${USE_LOCAL_MYSQL:-false}" == "true" ]]; then
   echo "==> Using local MySQL on localhost:3306 (DB_USERNAME/DB_PASSWORD must be valid)"
 else
@@ -38,6 +44,8 @@ if [[ "${USE_LOCAL_MYSQL:-false}" != "true" ]]; then
 fi
 echo "==> Waiting for Kafka"
 for i in $(seq 1 60); do (echo > /dev/tcp/127.0.0.1/9092) 2>/dev/null && break; sleep 2; done
+echo "==> Waiting for PGVector"
+for i in $(seq 1 60); do (echo > /dev/tcp/127.0.0.1/5433) 2>/dev/null && break; sleep 2; done
 
 echo "==> Building backend (tests skipped; run 'mvn test' separately)"
 mvn -q clean install -DskipTests
