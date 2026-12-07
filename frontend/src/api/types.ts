@@ -86,6 +86,37 @@ export interface CardTransaction {
   transactionAt: string;
 }
 
+export interface CardPayment {
+  id: number;
+  amount: number;
+  paymentAt: string;
+  reference: string;
+}
+
+export interface ServiceRequest {
+  id: number;
+  applicationId: string;
+  cardNumberMasked: string;
+  type: 'LOST_CARD' | 'CREDIT_LIMIT_INCREASE';
+  status: 'OPEN' | 'APPROVED' | 'REJECTED' | 'COMPLETED';
+  replacementRequested: boolean;
+  requestedLimit: number | null;
+  annualSalary: number | null;
+  message: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+export interface FraudReport {
+  id: number;
+  transactionId: number;
+  merchantName: string;
+  reason: string;
+  status: 'OPEN' | 'REVIEWED';
+  reportedAt: string;
+  resolution: string | null;
+}
+
 export interface AuthorizeTransactionPayload {
   region: TransactionRegion;
   channel: TransactionChannel;

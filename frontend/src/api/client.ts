@@ -1,6 +1,7 @@
 import type {
   ApplicationEditData, ApplicationResponse, ApplicationSummary, ApplyPayload, AuthorizeTransactionPayload, CardBalance,
-  CardResponse, CardTransaction, ChangePinPayload, ChangePinResponse, TokenResponse, TransactionControl,
+  CardPayment, CardResponse, CardTransaction, ChangePinPayload, ChangePinResponse, FraudReport,
+  ServiceRequest, TokenResponse, TransactionControl,
 } from './types';
 
 const TOKEN_KEY = 'zbank.token';
@@ -71,6 +72,21 @@ export const api = {
   getCardTransactions: (id: string) => request<CardTransaction[]>(`/api/cards/${encodeURIComponent(id)}/transactions`),
   authorizeCardTransaction: (id: string, payload: AuthorizeTransactionPayload) =>
     request<CardTransaction>(`/api/cards/${encodeURIComponent(id)}/transactions`, 'POST', payload),
+  payCardBalance: (id: string, amount: number) =>
+    request<CardPayment>(`/api/cards/${encodeURIComponent(id)}/payments`, 'POST', { amount }),
+  getCardPayments: (id: string) => request<CardPayment[]>(`/api/cards/${encodeURIComponent(id)}/payments`),
+  reportCardFraud: (id: string, transactionId: number, reason: string) =>
+    request<FraudReport>(`/api/cards/${encodeURIComponent(id)}/transactions/${transactionId}/fraud-report`, 'POST', { reason }),
+  getFraudReports: () => request<FraudReport[]>('/api/cards/fraud-reports'),
+  resolveFraudReport: (id: number, resolution: string) =>
+    request<FraudReport>(`/api/cards/admin/fraud-reports/${id}/resolve`, 'POST', { resolution }),
+  reportLostCard: (id: string, replacementRequested: boolean, message: string) =>
+    request<ServiceRequest>(`/api/cards/${encodeURIComponent(id)}/lost-card`, 'POST', { replacementRequested, message }),
+  requestCreditLimitIncrease: (id: string, requestedLimit: number, annualSalary: number, message: string) =>
+    request<ServiceRequest>(`/api/cards/${encodeURIComponent(id)}/credit-limit-increase`, 'POST', { requestedLimit, annualSalary, message }),
+  getCardServiceRequests: () => request<ServiceRequest[]>('/api/cards/service-requests'),
+  decideCardServiceRequest: (id: number, decision: 'APPROVE' | 'REJECT', message: string) =>
+    request<ServiceRequest>(`/api/cards/admin/service-requests/${id}/decision`, 'POST', { decision, message }),
   downloadStatement: async (id: string, format: 'pdf' | 'xlsx') => {
     const path = `/api/cards/${encodeURIComponent(id)}/statement.${format}`;
     const headers: Record<string, string> = { Accept: format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };

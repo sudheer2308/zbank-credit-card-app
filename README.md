@@ -74,7 +74,16 @@ A card is activated when the customer changes its first-time PIN. After activati
 - Set a maximum amount per transaction for each region/channel pair. Tap-and-pay limits apply to each individual tap.
 - Use the demo authorization endpoint to see controls and available credit enforced, then download a PDF or XLSX statement.
 
-International transactions default to disabled; domestic channels default to enabled. All initial per-transaction limits equal the card credit limit. The demo ledger posts approved purchases only; it does not model repayments, interest, or a real payment network.
+International transactions default to disabled; domestic channels default to enabled. All initial per-transaction limits equal the card credit limit. Demo transactions and payments are persisted to the local ledger; this does not connect to a real payment processor or move money between bank accounts.
+
+Customers can also:
+
+- Make a demo payment against the outstanding balance; payments cannot exceed the current balance and appear in downloadable statements.
+- Report a posted transaction as fraud. A transaction can only be reported once, and the report is visible to admins for review.
+- Report a card as lost or stolen. The card is blocked immediately. Customers can request a replacement, which an admin can issue; the replacement must be activated by setting a new PIN.
+- Request a higher credit limit and submit their updated annual salary. The limit changes only after admin approval.
+
+Admins can open **Card service** in the UI to review limit increases, issue replacement cards, and record fraud investigation outcomes. Replacement first-time PINs follow the existing local demo PIN logging setting (`LOG_FIRST_PIN`); configure a real PIN delivery channel before using this flow outside the demo.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -83,6 +92,15 @@ International transactions default to disabled; domestic channels default to ena
 | PUT | `/api/cards/{applicationId}/controls` | Replace all eight controls |
 | POST | `/api/cards/{applicationId}/transactions` | Demo authorization and ledger posting |
 | GET | `/api/cards/{applicationId}/transactions` | Posted transactions for the statement |
+| POST | `/api/cards/{applicationId}/payments` | Record a demo payment `{ "amount": 50.00 }` |
+| GET | `/api/cards/{applicationId}/payments` | Payment history |
+| POST | `/api/cards/{applicationId}/transactions/{transactionId}/fraud-report` | Report a transaction `{ "reason": "I did not make this purchase" }` |
+| POST | `/api/cards/{applicationId}/lost-card` | Block immediately and optionally request replacement `{ "replacementRequested": true, "message": "Lost while travelling" }` |
+| POST | `/api/cards/{applicationId}/credit-limit-increase` | Request review `{ "requestedLimit": 30000, "annualSalary": 120000, "message": "Salary increased" }` |
+| GET | `/api/cards/service-requests` | Customer's servicing requests; admins can see all |
+| GET | `/api/cards/fraud-reports` | Customer's fraud reports; admins can see all |
+| POST | `/api/cards/admin/service-requests/{requestId}/decision` | Admin review `{ "decision": "APPROVE", "message": "Approved" }` |
+| POST | `/api/cards/admin/fraud-reports/{reportId}/resolve` | Admin outcome `{ "resolution": "Transaction reversed after review" }` |
 | GET | `/api/cards/{applicationId}/statement.pdf` | Download PDF statement |
 | GET | `/api/cards/{applicationId}/statement.xlsx` | Download Excel statement |
 

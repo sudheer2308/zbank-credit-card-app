@@ -7,6 +7,7 @@ import { CardControlsPage } from './pages/CardControlsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EditApplicationPage } from './pages/EditApplicationPage';
 import { LoginPage } from './pages/LoginPage';
+import { AdminCardServicePage } from './pages/AdminCardServicePage';
 import { StatusPage } from './pages/StatusPage';
 
 export default function App() {
@@ -20,6 +21,7 @@ export default function App() {
             <NavLink to="/" end>Home</NavLink>
             {(isCustomer || isAdmin) && <NavLink to="/apply">Apply</NavLink>}
             {isCustomer && <NavLink to="/change-pin">Change PIN</NavLink>}
+            {isAdmin && <NavLink to="/admin/card-service">Card service</NavLink>}
           </nav>
         )}
         <span className="spacer" />
@@ -38,6 +40,7 @@ export default function App() {
           <Route path="/applications/:id/edit" element={<ProtectedRoute adminOnly><EditApplicationPage /></ProtectedRoute>} />
           <Route path="/applications/:id" element={<ProtectedRoute><StatusPage /></ProtectedRoute>} />
           <Route path="/change-pin" element={<ProtectedRoute customerOnly><ChangePinPage /></ProtectedRoute>} />
+          <Route path="/admin/card-service" element={<ProtectedRoute adminOnly><AdminCardServicePage /></ProtectedRoute>} />
           <Route path="/cards/:applicationId" element={<ProtectedRoute customerOnly><CardControlsPage /></ProtectedRoute>} />
           <Route path="*" element={<div className="card"><h1>Page not found</h1><Link to="/">Go home</Link></div>} />
         </Routes>

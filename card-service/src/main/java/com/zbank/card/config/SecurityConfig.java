@@ -50,9 +50,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/cards/change-pin").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/cards/application/*").hasAnyRole("CUSTOMER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/cards/*/controls", "/api/cards/*/balance",
-                                "/api/cards/*/transactions", "/api/cards/*/statement.pdf", "/api/cards/*/statement.xlsx").hasRole("CUSTOMER")
+                                "/api/cards/*/transactions", "/api/cards/*/payments", "/api/cards/*/statement.pdf",
+                                "/api/cards/*/statement.xlsx").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.GET, "/api/cards/service-requests", "/api/cards/fraud-reports").hasAnyRole("CUSTOMER", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/cards/*/controls").hasRole("CUSTOMER")
-                        .requestMatchers(HttpMethod.POST, "/api/cards/*/transactions").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/api/cards/*/transactions", "/api/cards/*/payments",
+                                "/api/cards/*/transactions/*/fraud-report", "/api/cards/*/lost-card",
+                                "/api/cards/*/credit-limit-increase").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/api/cards/admin/service-requests/*/decision",
+                                "/api/cards/admin/fraud-reports/*/resolve").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .addFilterBefore(new RateLimitFilter("POST", "/api/cards/change-pin", pinLimit, 60_000),
