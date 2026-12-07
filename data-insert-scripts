@@ -1,0 +1,19 @@
+SHOW DATABASES;
+
+CREATE DATABASE IF NOT EXISTS application_db;
+CREATE DATABASE IF NOT EXISTS rating_db;
+CREATE DATABASE IF NOT EXISTS card_db;
+
+CREATE USER 'zbank'@'localhost' IDENTIFIED BY 'zbank-pass';
+GRANT ALL PRIVILEGES ON application_db.* TO 'zbank'@'localhost';
+GRANT ALL PRIVILEGES ON rating_db.* TO 'zbank'@'localhost';
+GRANT ALL PRIVILEGES ON card_db.* TO 'zbank'@'localhost';
+
+
+SHOW TABLES FROM application_db;   -- card_application
+SHOW TABLES FROM rating_db;        -- credit_rating
+SHOW TABLES FROM card_db;          -- card, card_audit_log
+
+select * from card_db.card;
+select * from card_db.card_audit_log;
+select * from rating_db.credit_rating;
