@@ -68,6 +68,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin-pass}
       CUSTOMER1_PASSWORD: ${CUSTOMER1_PASSWORD:-customer1-pass}
       CUSTOMER2_PASSWORD: ${CUSTOMER2_PASSWORD:-customer2-pass}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
     depends_on:
       mysql: { condition: service_healthy }
       kafka: { condition: service_healthy }

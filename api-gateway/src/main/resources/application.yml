@@ -12,11 +12,21 @@ spring:
         - id: application-service
           uri: lb://application-service
           predicates:
-            - Path=/api/auth/**,/api/applications/**
+            - Path=/api/auth/**,/api/applications/**,/api/support/**
           filters:
             - name: CircuitBreaker
               args:
                 name: applicationService
+                fallbackUri: forward:/fallback/application-service
+                statusCodes: [500, 502, 503, 504]
+        - id: assistant-service
+          uri: lb://application-service
+          predicates:
+            - Path=/api/assistant/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: assistantService
                 fallbackUri: forward:/fallback/application-service
                 statusCodes: [500, 502, 503, 504]
         - id: card-service
@@ -67,6 +77,8 @@ resilience4j:
     instances:
       applicationService:
         timeoutDuration: 3s
+      assistantService:
+        timeoutDuration: 40s
       cardService:
         timeoutDuration: 3s
       ratingService:

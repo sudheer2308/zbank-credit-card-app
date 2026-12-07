@@ -107,6 +107,16 @@ export interface ServiceRequest {
   reviewedAt: string | null;
 }
 
+export interface SupportCallback {
+  id: number;
+  customerId: string;
+  phone: string;
+  preferredTime: string;
+  topic: string;
+  status: string;
+  createdAt: string;
+}
+
 export interface FraudReport {
   id: number;
   transactionId: number;

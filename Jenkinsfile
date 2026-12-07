@@ -46,7 +46,8 @@ pipeline {
           string(credentialsId: 'zbank-document-hash-key', variable: 'DOCUMENT_HASH_KEY'),
           string(credentialsId: 'zbank-data-encryption-key', variable: 'DATA_ENCRYPTION_KEY'),
           string(credentialsId: 'zbank-db-password', variable: 'DB_PASSWORD'),
-          string(credentialsId: 'zbank-mysql-root-password', variable: 'MYSQL_ROOT_PASSWORD')
+          string(credentialsId: 'zbank-mysql-root-password', variable: 'MYSQL_ROOT_PASSWORD'),
+          string(credentialsId: 'zbank-openai-api-key', variable: 'OPENAI_API_KEY')
         ]) {
           sh '''
             set -eu

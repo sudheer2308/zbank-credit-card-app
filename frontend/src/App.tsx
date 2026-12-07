@@ -9,6 +9,7 @@ import { EditApplicationPage } from './pages/EditApplicationPage';
 import { LoginPage } from './pages/LoginPage';
 import { AdminCardServicePage } from './pages/AdminCardServicePage';
 import { StatusPage } from './pages/StatusPage';
+import { AssistantPage } from './pages/AssistantPage';
 
 export default function App() {
   const { session, isCustomer, isAdmin, logout } = useAuth();
@@ -22,6 +23,7 @@ export default function App() {
             {(isCustomer || isAdmin) && <NavLink to="/apply">Apply</NavLink>}
             {isCustomer && <NavLink to="/change-pin">Change PIN</NavLink>}
             {isAdmin && <NavLink to="/admin/card-service">Card service</NavLink>}
+            <NavLink to="/assistant">AI assistant</NavLink>
           </nav>
         )}
         <span className="spacer" />
@@ -35,6 +37,7 @@ export default function App() {
       <main>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/assistant" element={<ProtectedRoute><AssistantPage /></ProtectedRoute>} />
           <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
           <Route path="/apply" element={<ProtectedRoute><ApplyPage /></ProtectedRoute>} />
           <Route path="/applications/:id/edit" element={<ProtectedRoute adminOnly><EditApplicationPage /></ProtectedRoute>} />
