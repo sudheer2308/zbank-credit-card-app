@@ -66,7 +66,7 @@ class CardApiTest {
     @Test
     void changePin_success_returnsAuditEvent() throws Exception {
         when(cardService.changePin(any(), eq("customer1")))
-                .thenReturn(new ChangePinResponse("**** **** **** 3893", "PIN GENERATED", "PIN updated successfully"));
+                .thenReturn(new ChangePinResponse("**** **** **** 3893", "PIN GENERATED", "PIN updated successfully", "A1"));
 
         mvc.perform(post("/api/cards/change-pin").with(customer("customer1"))
                         .contentType(MediaType.APPLICATION_JSON).content(PIN_BODY))
@@ -107,7 +107,8 @@ class CardApiTest {
     @Test
     void getCard_asOwner_returnsMaskedNumberOnly() throws Exception {
         when(cardService.getByApplication("A1", "customer1", false))
-                .thenReturn(new CardResponse("A1", "**** **** **** 3893", "PLATINUM", new BigDecimal("40000"), "ACTIVE", false));
+                .thenReturn(new CardResponse("A1", "**** **** **** 3893", "PLATINUM", new BigDecimal("40000"), "ACTIVE", false,
+                        false, null, BigDecimal.ZERO, new BigDecimal("40000")));
 
         mvc.perform(get("/api/cards/application/A1").with(customer("customer1")))
                 .andExpect(status().isOk())
@@ -118,7 +119,8 @@ class CardApiTest {
     @Test
     void getCard_asAdmin_isFlaggedAsAdmin() throws Exception {
         when(cardService.getByApplication("A1", "admin", true))
-                .thenReturn(new CardResponse("A1", "**** **** **** 3893", "GOLD", new BigDecimal("20000"), "ACTIVE", true));
+                .thenReturn(new CardResponse("A1", "**** **** **** 3893", "GOLD", new BigDecimal("20000"), "ACTIVE", true,
+                        true, null, BigDecimal.ZERO, new BigDecimal("20000")));
 
         mvc.perform(get("/api/cards/application/A1").with(admin())).andExpect(status().isOk());
         verify(cardService).getByApplication("A1", "admin", true);

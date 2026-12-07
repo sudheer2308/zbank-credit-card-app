@@ -147,3 +147,39 @@ button.row-delete:hover:not(:disabled) { color: #fff; background: #b42318; box-s
 button.danger-button { background:#b42318; }
 button.danger-button:hover:not(:disabled) { background:#8f1c13; }
 input:disabled, select:disabled { color:#8793a5; background:#f1f3f7; cursor:not-allowed; }
+
+/* Credit card controls */
+.card-management { display: grid; gap: 1.1rem; }
+.card-management-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.balance-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.85rem; }
+.balance-card { display:grid; gap:.5rem; padding:1.3rem 1.4rem; border:1px solid var(--border); border-radius:16px; background:#fff; box-shadow:var(--shadow); }
+.balance-card > span { color:var(--muted); font-size:.82rem; font-weight:650; }
+.balance-card strong { font-size:1.65rem; letter-spacing:-.04em; }
+.balance-card small { color:var(--muted); font-size:.78rem; }
+.balance-primary { background:linear-gradient(135deg,#102d60,#155eef); color:#fff; border-color:transparent; }
+.balance-primary > span,.balance-primary small { color:#d4e2ff; }
+.balance-status { color:#16804a; }
+.card-controls-panel,.demo-transaction-panel,.statement-panel { padding:1.35rem 1.5rem; }
+.control-regions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.control-region { border:1px solid var(--border); border-radius:14px; padding:1rem; background:#fbfcff; }
+.control-region h3 { margin:.15rem 0 .8rem; font-size:1rem; }
+.control-row { display:flex; align-items:center; justify-content:space-between; gap:.8rem; padding:.7rem 0; border-top:1px solid #edf0f5; }
+.control-toggle { display:flex; align-items:center; gap:.55rem; margin:0; cursor:pointer; }
+.control-toggle input { width:1rem; min-width:1rem; height:1rem; accent-color:var(--primary); }
+.control-toggle strong,.control-toggle small { display:block; }
+.control-toggle strong { font-size:.84rem; }
+.control-toggle small { margin-top:.15rem; color:var(--muted); font-size:.68rem; }
+.limit-input { width:150px; margin:0; color:var(--muted); font-size:.7rem; }
+.currency-input { display:flex; align-items:center; gap:.25rem; margin-top:.25rem; padding:0 .5rem; border:1px solid var(--border); border-radius:8px; background:white; color:var(--text); }
+.currency-input b { color:var(--muted); }
+.currency-input input { padding:.45rem 0; }
+.transaction-form { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) auto; align-items:end; gap:.7rem; }
+.transaction-form .field { margin:0; }
+.statement-actions { display:flex; gap:.5rem; }
+.table-scroll { overflow-x:auto; }
+.transaction-table { width:100%; border-collapse:collapse; font-size:.82rem; }
+.transaction-table th,.transaction-table td { padding:.75rem .55rem; border-bottom:1px solid #edf0f5; text-align:left; white-space:nowrap; }
+.transaction-table th { color:var(--muted); font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; }
+.activation-panel p { color:var(--muted); margin:.55rem 0 1rem; }
+@media (max-width:780px) { .balance-grid,.control-regions { grid-template-columns:1fr; } .transaction-form { grid-template-columns:repeat(2,minmax(0,1fr)); } .transaction-form button { grid-column:1/-1; } }
+@media (max-width:520px) { .card-management-heading,.section-heading { align-items:flex-start; flex-direction:column; } .control-row { align-items:flex-start; flex-direction:column; } .limit-input { width:100%; } .statement-actions { width:100%; flex-wrap:wrap; } }

@@ -88,7 +88,10 @@ export function StatusPage() {
           </dl>
 
           {app.status === 'APPROVED' && isCustomer && !card?.pinChanged && (
-            <p><Link className="button" to="/change-pin">Change my PIN</Link></p>
+            <p><Link className="button" to="/change-pin">Activate card: change first-time PIN</Link></p>
+          )}
+          {app.status === 'APPROVED' && isCustomer && card?.activated && (
+            <p><Link className="button" to={`/cards/${encodeURIComponent(id)}`}>Manage card, limits & statements</Link></p>
           )}
           {app.status === 'ADDITIONAL_DOCUMENTS_REQUIRED' && (
             <p className="hint">The additional-documents workflow is out of scope for this demo.</p>

@@ -65,6 +65,46 @@ USE_LOCAL_MYSQL=true ./scripts/run-all.sh
 
 The services use their configured database credentials in each `application.yml`. Ensure those credentials work with the local MySQL instance and have access to the configured databases. Do not set `DB_USERNAME` or `DB_PASSWORD` on this command unless you want those environment variables to override the per-service configuration.
 
+## Credit card controls
+
+A card is activated when the customer changes its first-time PIN. After activation, customers can:
+
+- View current balance, available credit, and posted transaction history.
+- Enable or disable domestic and international POS, tap-and-pay, online, and ATM transactions independently.
+- Set a maximum amount per transaction for each region/channel pair. Tap-and-pay limits apply to each individual tap.
+- Use the demo authorization endpoint to see controls and available credit enforced, then download a PDF or XLSX statement.
+
+International transactions default to disabled; domestic channels default to enabled. All initial per-transaction limits equal the card credit limit. The demo ledger posts approved purchases only; it does not model repayments, interest, or a real payment network.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/cards/{applicationId}/balance` | Current balance and available credit |
+| GET | `/api/cards/{applicationId}/controls` | Read all eight regional/channel controls |
+| PUT | `/api/cards/{applicationId}/controls` | Replace all eight controls |
+| POST | `/api/cards/{applicationId}/transactions` | Demo authorization and ledger posting |
+| GET | `/api/cards/{applicationId}/transactions` | Posted transactions for the statement |
+| GET | `/api/cards/{applicationId}/statement.pdf` | Download PDF statement |
+| GET | `/api/cards/{applicationId}/statement.xlsx` | Download Excel statement |
+
+Example controls payload:
+
+```json
+{
+  "controls": [
+    {"region":"DOMESTIC","channel":"POS","enabled":true,"perTransactionLimit":500.00},
+    {"region":"DOMESTIC","channel":"TAP","enabled":true,"perTransactionLimit":100.00},
+    {"region":"DOMESTIC","channel":"ONLINE","enabled":true,"perTransactionLimit":1000.00},
+    {"region":"DOMESTIC","channel":"ATM","enabled":false,"perTransactionLimit":200.00},
+    {"region":"INTERNATIONAL","channel":"POS","enabled":false,"perTransactionLimit":500.00},
+    {"region":"INTERNATIONAL","channel":"TAP","enabled":false,"perTransactionLimit":100.00},
+    {"region":"INTERNATIONAL","channel":"ONLINE","enabled":false,"perTransactionLimit":1000.00},
+    {"region":"INTERNATIONAL","channel":"ATM","enabled":false,"perTransactionLimit":200.00}
+  ]
+}
+```
+
+Demo transaction example: `POST /api/cards/{applicationId}/transactions` with `{ "region":"DOMESTIC", "channel":"TAP", "amount":25.00, "merchantName":"Coffee Shop" }`. Each endpoint requires the card owner’s bearer token.
+
 ## Test end to end
 
 ### 1. In the browser (about 5 minutes)

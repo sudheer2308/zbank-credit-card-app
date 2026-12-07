@@ -50,6 +50,47 @@ export interface CardResponse {
   creditLimit: number;
   status: string;
   pinChanged: boolean;
+  activated: boolean;
+  activatedAt: string | null;
+  currentBalance: number;
+  availableCredit: number;
+}
+
+export type TransactionRegion = 'DOMESTIC' | 'INTERNATIONAL';
+export type TransactionChannel = 'POS' | 'TAP' | 'ONLINE' | 'ATM';
+
+export interface TransactionControl {
+  region: TransactionRegion;
+  channel: TransactionChannel;
+  enabled: boolean;
+  perTransactionLimit: number;
+}
+
+export interface CardBalance {
+  applicationId: string;
+  cardNumberMasked: string;
+  cardType: string;
+  creditLimit: number;
+  currentBalance: number;
+  availableCredit: number;
+  activated: boolean;
+  activatedAt: string | null;
+}
+
+export interface CardTransaction {
+  id: number;
+  region: TransactionRegion;
+  channel: TransactionChannel;
+  amount: number;
+  merchantName: string;
+  transactionAt: string;
+}
+
+export interface AuthorizeTransactionPayload {
+  region: TransactionRegion;
+  channel: TransactionChannel;
+  amount: number;
+  merchantName: string;
 }
 
 export interface ChangePinPayload {
@@ -64,6 +105,7 @@ export interface ChangePinResponse {
   cardNumberMasked: string;
   auditEvent: string;
   message: string;
+  applicationId: string;
 }
 
 export interface TokenResponse {

@@ -1,4 +1,5 @@
 import { ChangeEvent, FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { ChangePinResponse } from '../api/types';
 import { ErrorBanner } from '../components/ErrorBanner';
@@ -48,6 +49,7 @@ export function ChangePinPage() {
           <div>Card {result.cardNumberMasked}</div>
           <div>Audit: <code>{result.auditEvent}</code></div>
         </div>
+        <p><Link className="button" to={`/cards/${encodeURIComponent(result.applicationId)}`}>View balance and manage card</Link></p>
       </div>
     );
   }

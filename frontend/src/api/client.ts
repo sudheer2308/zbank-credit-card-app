@@ -1,5 +1,6 @@
 import type {
-  ApplicationEditData, ApplicationResponse, ApplicationSummary, ApplyPayload, CardResponse, ChangePinPayload, ChangePinResponse, TokenResponse,
+  ApplicationEditData, ApplicationResponse, ApplicationSummary, ApplyPayload, AuthorizeTransactionPayload, CardBalance,
+  CardResponse, CardTransaction, ChangePinPayload, ChangePinResponse, TokenResponse, TransactionControl,
 } from './types';
 
 const TOKEN_KEY = 'zbank.token';
@@ -63,4 +64,32 @@ export const api = {
   getApplication: (id: string) => request<ApplicationResponse>(`/api/applications/${encodeURIComponent(id)}`),
   getCardByApplication: (id: string) => request<CardResponse>(`/api/cards/application/${encodeURIComponent(id)}`),
   changePin: (payload: ChangePinPayload) => request<ChangePinResponse>('/api/cards/change-pin', 'POST', payload),
+  getCardControls: (id: string) => request<TransactionControl[]>(`/api/cards/${encodeURIComponent(id)}/controls`),
+  updateCardControls: (id: string, controls: TransactionControl[]) =>
+    request<TransactionControl[]>(`/api/cards/${encodeURIComponent(id)}/controls`, 'PUT', { controls }),
+  getCardBalance: (id: string) => request<CardBalance>(`/api/cards/${encodeURIComponent(id)}/balance`),
+  getCardTransactions: (id: string) => request<CardTransaction[]>(`/api/cards/${encodeURIComponent(id)}/transactions`),
+  authorizeCardTransaction: (id: string, payload: AuthorizeTransactionPayload) =>
+    request<CardTransaction>(`/api/cards/${encodeURIComponent(id)}/transactions`, 'POST', payload),
+  downloadStatement: async (id: string, format: 'pdf' | 'xlsx') => {
+    const path = `/api/cards/${encodeURIComponent(id)}/statement.${format}`;
+    const headers: Record<string, string> = { Accept: format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+    const token = tokenStore.get();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(path, { headers });
+    if (!res.ok) {
+      let message = res.statusText || 'Statement download failed';
+      try { const data = await res.json(); message = data.message ?? message; } catch { /* non-JSON response */ }
+      throw new ApiError(res.status, message);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `zbank-statement-${id}.${format}`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
 };

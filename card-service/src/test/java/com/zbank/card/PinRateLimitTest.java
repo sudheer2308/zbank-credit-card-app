@@ -29,7 +29,7 @@ class PinRateLimitTest {
 
     @Test
     void thirdPinChangeAttemptWithinAMinuteIsThrottled() throws Exception {
-        when(cardService.changePin(any(), any())).thenReturn(new ChangePinResponse("m", "PIN GENERATED", "ok"));
+        when(cardService.changePin(any(), any())).thenReturn(new ChangePinResponse("m", "PIN GENERATED", "ok", "A1"));
         String body = "{\"cardNumber\":\"5300001234567893\",\"firstTimePin\":\"4821\",\"documentId\":\"DOC12345\",\"newPin\":\"7391\",\"confirmPin\":\"7391\"}";
         var token = jwt().jwt(j -> j.subject("customer1")).authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"));
 

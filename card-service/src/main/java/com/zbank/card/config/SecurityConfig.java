@@ -49,6 +49,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.POST, "/api/cards/change-pin").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/cards/application/*").hasAnyRole("CUSTOMER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/cards/*/controls", "/api/cards/*/balance",
+                                "/api/cards/*/transactions", "/api/cards/*/statement.pdf", "/api/cards/*/statement.xlsx").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.PUT, "/api/cards/*/controls").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/api/cards/*/transactions").hasRole("CUSTOMER")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .addFilterBefore(new RateLimitFilter("POST", "/api/cards/change-pin", pinLimit, 60_000),
