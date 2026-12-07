@@ -1,3 +1,4 @@
+name: zbank-credit-card4
 services:
   mysql:
     image: mysql:8.0
