@@ -1,4 +1,4 @@
-name: zbank-credit-card4
+name: zbank-credit-card-app
 services:
   mysql:
     image: mysql:8.0
@@ -55,5 +55,8 @@ services:
     depends_on: [loki]
 volumes:
   loki-data:
+    name: zbank-credit-card4_loki-data
   grafana-data:
+    name: zbank-credit-card4_grafana-data
   alloy-data:
+    name: zbank-credit-card4_alloy-data
