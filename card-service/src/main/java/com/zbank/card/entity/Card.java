@@ -26,6 +26,7 @@ public class Card {
     private BigDecimal creditLimit;
     private String pinHash;
     private boolean pinChanged;
+    private LocalDateTime activatedAt;
     private int failedAttempts;
     @Enumerated(EnumType.STRING)
     private CardStatus status;

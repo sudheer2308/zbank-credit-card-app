@@ -10,6 +10,9 @@ import com.zbank.card.exception.BusinessException;
 import com.zbank.card.kafka.CardEventProducer;
 import com.zbank.card.repository.CardAuditLogRepository;
 import com.zbank.card.repository.CardRepository;
+import com.zbank.card.repository.CardTransactionControlRepository;
+import com.zbank.card.repository.CardTransactionRepository;
+import com.zbank.card.service.StatementExporter;
 import com.zbank.card.security.DocumentHasher;
 import com.zbank.card.service.CardNumberGenerator;
 import com.zbank.card.service.CardService;
@@ -35,6 +38,8 @@ class CardServiceEdgeCaseTest {
     @Mock CardRepository cardRepository;
     @Mock CardAuditLogRepository auditRepository;
     @Mock CardEventProducer producer;
+    @Mock CardTransactionControlRepository controlRepository;
+    @Mock CardTransactionRepository transactionRepository;
     final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
     final DocumentHasher hasher = new DocumentHasher("test-hash-key-0123456789");
     CardService service;
@@ -42,7 +47,7 @@ class CardServiceEdgeCaseTest {
     @BeforeEach
     void setUp() {
         service = new CardService(cardRepository, auditRepository, producer, encoder, new CardNumberGenerator(), hasher,
-                new DemoProperties(false));
+                new DemoProperties(false), controlRepository, transactionRepository, new StatementExporter());
     }
 
     private Card card() {
