@@ -39,6 +39,16 @@ Prereqs: **JDK 17, Maven 3.9+, Node 18+, Docker**.
 ```
 Open http://localhost:5173. Gateway: http://localhost:8080; Eureka: http://localhost:8761; Grafana: http://localhost:3000.
 
+### Run the complete application in Docker Compose
+
+The default Compose command starts MySQL, Kafka, and observability. To also build and run all backend services and the production frontend container:
+
+```bash
+docker compose --profile app up -d --build
+```
+
+This publishes the app at http://localhost:5173, gateway at http://localhost:8080, Eureka at http://localhost:8761, and Grafana at http://localhost:3000. The full-stack profile connects its services to the Compose MySQL and Kafka containers. The MySQL host port can be changed with `MYSQL_HOST_PORT` if port 3306 is already occupied.
+
 ### Option B – step by step (separate terminals)
 ```bash
 docker compose up -d                              # MySQL + Kafka + Loki + Grafana
@@ -122,6 +132,22 @@ Example controls payload:
 ```
 
 Demo transaction example: `POST /api/cards/{applicationId}/transactions` with `{ "region":"DOMESTIC", "channel":"TAP", "amount":25.00, "merchantName":"Coffee Shop" }`. Each endpoint requires the card owner’s bearer token.
+
+## Jenkins CI/CD
+
+The root `Jenkinsfile` runs the complete backend test suite with `mvn clean verify`, installs the frontend from its lockfile, runs all Vitest cases, and builds the production frontend. It then builds Docker images for the backend services and frontend. A multibranch pipeline deploys the `main` branch to the Jenkins agent's Docker Compose staging stack and checks the gateway and UI health endpoints. Pull request and feature branches run build and tests without deploying.
+
+Configure a Jenkins multibranch pipeline for this repository with a JDK 17, Maven 3.9+, Node.js 20+, Docker Engine, and Docker Compose v2 available on its agent. Jenkins must have the JUnit and Pipeline plugins. Add these Secret Text credentials before enabling the `main` deployment stage:
+
+| Credential ID | Value |
+|---|---|
+| `zbank-jwt-secret` | At least 32 characters; same value for every service |
+| `zbank-document-hash-key` | Shared HMAC key for application and card services |
+| `zbank-data-encryption-key` | Base64 encoded 32-byte AES key |
+| `zbank-db-password` | Password for the Compose `zbank` database user |
+| `zbank-mysql-root-password` | Compose MySQL root password |
+
+The deployment stack keeps database and observability data in named Docker volumes. The Jenkins agent's Docker host is the deployment target; this pipeline does not publish images to an external registry or deploy to cloud infrastructure.
 
 ## Test end to end
 

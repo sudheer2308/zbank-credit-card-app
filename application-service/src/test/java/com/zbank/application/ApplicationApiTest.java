@@ -75,10 +75,13 @@ class ApplicationApiTest {
     }
 
     @Test
-    void apply_asAdmin_returns403() throws Exception {
+    void apply_asAdmin_returns202AndUsesAdminAsOwnerWhenCustomerIdIsOmitted() throws Exception {
+        when(applicationService.apply(any(), eq("admin"))).thenReturn(submitted());
+
         mvc.perform(post("/api/applications").with(admin())
                         .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.applicationId").value("A1"));
     }
 
     @Test

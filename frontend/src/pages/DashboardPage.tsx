@@ -24,7 +24,11 @@ export function DashboardPage() {
     setLoading(true);
     setLoadError(null);
     api.listApplications()
-      .then((items) => { if (active) setApplications(items); })
+      .then((items) => {
+        if (!active) return;
+        if (Array.isArray(items)) setApplications(items);
+        else setLoadError(new Error('Unexpected applications response'));
+      })
       .catch((error) => { if (active) setLoadError(error); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -60,10 +64,10 @@ export function DashboardPage() {
       <section className="welcome-panel">
         <div>
           <span className="eyebrow">Z BANK · CREDIT CARD SERVICES</span>
-          <h1>Welcome back, {session?.username}</h1>
+          <h1>Welcome, {session?.username}</h1>
           <p>{isAdmin ? "Review and manage customer applications from your administrator workspace." : "Manage your card application and keep track of every update in one place."}</p>
         </div>
-        {(isCustomer || isAdmin) && <Link className="button button-light" to="/apply">{isAdmin ? 'Create application' : 'Start an application'} <span aria-hidden="true">→</span></Link>}
+        {(isCustomer || isAdmin) && <Link className="button button-light" to="/apply">{isAdmin ? 'Create application' : 'Apply for a credit card'} <span aria-hidden="true">→</span></Link>}
       </section>
 
       {(isCustomer || isAdmin) && (

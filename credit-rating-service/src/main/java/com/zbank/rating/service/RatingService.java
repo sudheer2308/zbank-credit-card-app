@@ -22,15 +22,10 @@ public class RatingService {
     @Transactional
     public void process(ApplicationSubmittedEvent event) {
         // idempotent: Kafka may redeliver; re-publish the stored result instead of recalculating
-        CreditRating rating = repository.findByApplicationId(event.applicationId()).orElseGet(CreditRating::new);
-        CreditRating recalculated = calculate(event);
-        rating.setApplicationId(recalculated.getApplicationId());
-        rating.setCustomerId(recalculated.getCustomerId());
-        rating.setDocumentId(recalculated.getDocumentId());
-        rating.setScore(recalculated.getScore());
-        rating.setSource(recalculated.getSource());
-        rating.setCalculatedAt(recalculated.getCalculatedAt());
-        rating = repository.save(rating);
+        CreditRating rating = repository.findByApplicationId(event.applicationId()).orElse(null);
+        if (rating == null) {
+            rating = repository.save(calculate(event));
+        }
 
         producer.publish(new CreditScoreCalculatedEvent(
                 rating.getApplicationId(), rating.getCustomerId(), rating.getDocumentId(), rating.getScore(), rating.getSource()));

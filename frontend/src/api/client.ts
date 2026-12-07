@@ -7,9 +7,9 @@ import type {
 const TOKEN_KEY = 'zbank.token';
 
 export const tokenStore = {
-  get: () => sessionStorage.getItem(TOKEN_KEY),
-  set: (token: string) => sessionStorage.setItem(TOKEN_KEY, token),
-  clear: () => sessionStorage.removeItem(TOKEN_KEY),
+  get: () => window.sessionStorage.getItem(TOKEN_KEY),
+  set: (token: string) => window.sessionStorage.setItem(TOKEN_KEY, token),
+  clear: () => window.sessionStorage.removeItem(TOKEN_KEY),
 };
 
 export class ApiError extends Error {

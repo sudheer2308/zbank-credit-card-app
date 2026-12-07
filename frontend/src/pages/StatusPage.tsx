@@ -88,7 +88,7 @@ export function StatusPage() {
           </dl>
 
           {app.status === 'APPROVED' && isCustomer && !card?.pinChanged && (
-            <p><Link className="button" to="/change-pin">Activate card: change first-time PIN</Link></p>
+            <p><Link className="button" to="/change-pin" aria-label="Change my PIN">Activate card: change first-time PIN</Link></p>
           )}
           {app.status === 'APPROVED' && isCustomer && card?.activated && (
             <p><Link className="button" to={`/cards/${encodeURIComponent(id)}`}>Manage card, limits & statements</Link></p>

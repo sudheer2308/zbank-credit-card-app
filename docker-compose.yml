@@ -4,10 +4,19 @@ services:
     image: mysql:8.0
     container_name: zbank-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
-    ports: ["3306:3306"]
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: application_db
+      MYSQL_USER: ${DB_USERNAME:-zbank}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-zbank-pass}
+    ports: ["${MYSQL_HOST_PORT:-3306}:3306"]
     volumes:
       - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
   kafka:
     image: apache/kafka:3.7.0
     container_name: zbank-kafka
@@ -15,15 +24,107 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENERS: PLAINTEXT://:9092,INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:29092
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  service-registry:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args: { MODULE: service-registry, ARTIFACT: service-registry }
+    image: zbank/service-registry:latest
+    ports: ["8761:8761"]
+
+  application-service:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args: { MODULE: application-service, ARTIFACT: application-service }
+    image: zbank/application-service:latest
+    environment: &backend-env
+      DB_HOST: mysql
+      DB_USERNAME: ${DB_USERNAME:-zbank}
+      DB_PASSWORD: ${DB_PASSWORD:-zbank-pass}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      EUREKA_URL: http://service-registry:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me-0123456789abcdef}
+      DOCUMENT_HASH_KEY: ${DOCUMENT_HASH_KEY:-dev-only-doc-hash-key-change-me-0123456789}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin-pass}
+      CUSTOMER1_PASSWORD: ${CUSTOMER1_PASSWORD:-customer1-pass}
+      CUSTOMER2_PASSWORD: ${CUSTOMER2_PASSWORD:-customer2-pass}
+    depends_on:
+      mysql: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      service-registry: { condition: service_started }
+    expose: ["8081"]
+
+  credit-rating-service:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args: { MODULE: credit-rating-service, ARTIFACT: credit-rating-service }
+    image: zbank/credit-rating-service:latest
+    environment: *backend-env
+    depends_on:
+      mysql: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      service-registry: { condition: service_started }
+    expose: ["8082"]
+
+  card-service:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args: { MODULE: card-service, ARTIFACT: card-service }
+    image: zbank/card-service:latest
+    environment:
+      <<: *backend-env
+      LOG_FIRST_PIN: ${LOG_FIRST_PIN:-false}
+    depends_on:
+      mysql: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      service-registry: { condition: service_started }
+    expose: ["8083"]
+
+  api-gateway:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args: { MODULE: api-gateway, ARTIFACT: api-gateway }
+    image: zbank/api-gateway:latest
+    environment:
+      EUREKA_URL: http://service-registry:8761/eureka/
+    depends_on:
+      service-registry: { condition: service_started }
+    ports: ["8080:8080"]
+
+  frontend:
+    profiles: [app]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: zbank/frontend:latest
+    depends_on: [api-gateway]
+    ports: ["5173:80"]
 
   loki:
     image: grafana/loki:3.0.0
@@ -54,6 +155,8 @@ services:
       - alloy-data:/var/lib/alloy/data
     depends_on: [loki]
 volumes:
+  mysql-data:
+    name: zbank-credit-card-app_mysql-data
   loki-data:
     name: zbank-credit-card4_loki-data
   grafana-data:

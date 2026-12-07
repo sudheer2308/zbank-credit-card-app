@@ -6,4 +6,5 @@ logs/
 *.log
 frontend/node_modules/
 frontend/dist/
+frontend/reports/
 .DS_Store
