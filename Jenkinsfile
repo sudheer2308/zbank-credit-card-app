@@ -12,6 +12,7 @@ pipeline {
     DOCKER_BUILDKIT = '1'
     DB_USERNAME = 'zbank'
     MYSQL_HOST_PORT = '13306'
+    API_GATEWAY_HOST_PORT = '8081'
   }
 
   stages {
@@ -53,7 +54,7 @@ pipeline {
             set -eu
             docker compose --profile app up -d --build
             for attempt in $(seq 1 90); do
-              if curl --fail --silent http://localhost:8080/actuator/health >/dev/null \
+              if curl --fail --silent http://localhost:8081/actuator/health >/dev/null \
                  && curl --fail --silent http://localhost:5173/ >/dev/null; then
                 echo "Compose staging is healthy"
                 exit 0

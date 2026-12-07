@@ -117,7 +117,7 @@ services:
       EUREKA_URL: http://service-registry:8761/eureka/
     depends_on:
       service-registry: { condition: service_started }
-    ports: ["8080:8080"]
+    ports: ["${API_GATEWAY_HOST_PORT:-8080}:8080"]
 
   frontend:
     profiles: [app]

@@ -137,7 +137,7 @@ Demo transaction example: `POST /api/cards/{applicationId}/transactions` with `{
 
 The root `Jenkinsfile` runs the complete backend test suite with `mvn clean verify`, installs the frontend from its lockfile, runs all Vitest cases, and builds the production frontend. It then builds Docker images for the backend services and frontend. A multibranch pipeline deploys the `main` branch to the Jenkins agent's Docker Compose staging stack and checks the gateway and UI health endpoints. Pull request and feature branches run build and tests without deploying.
 
-Configure a Jenkins multibranch pipeline for this repository with a JDK 17, Maven 3.9+, Node.js 20+, Docker Engine, and Docker Compose v2 available on its agent. Jenkins must have the JUnit and Pipeline plugins. Add these Secret Text credentials before enabling the `main` deployment stage:
+Configure a Jenkins multibranch pipeline for this repository with a JDK 17, Maven 3.9+, Node.js 20+, Docker Engine, and Docker Compose v2 available on its agent. Jenkins must have the JUnit, Pipeline, GitHub Branch Source, and Credentials Binding plugins. The deploy stack publishes the API gateway on host port `8081` (the normal local Compose default remains `8080`) to avoid colliding with Jenkins, and publishes the UI on `5173`. Keep ports `8081`, `5173`, `13306`, `8761`, `9092`, `3000`, and `3100` available on the deployment Docker host. Add these Secret Text credentials before enabling the `main` deployment stage:
 
 | Credential ID | Value |
 |---|---|
